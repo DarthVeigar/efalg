@@ -24,22 +24,22 @@ class Nonogram {
         var width = int.Parse(dimensions[1]) - 2;
 
         Console.WriteLine($"Height: {height}, Width: {width}");
-
+        
+        // init grid
         var grid = new char[height, width];
         for (int i = 0; i < height; i++) {
             for (int j = 0; j < width; j++) {
                 grid[i, j] = WHITE;
             }
         }
-            
+        
+        // read constraints    
         var rowConstraints = new int[height][];
         var colConstraints = new int[width][];
-
         Next(); // blank line
         for (int i = 0; i < width; i++) {
             colConstraints[i] = Next().Split(' ').Select(int.Parse).ToArray();
         }
-
         Next(); // blank line
         for (int i = 0; i < height; i++) {
             rowConstraints[i] = Next().Split(' ').Select(int.Parse).ToArray();
@@ -48,6 +48,14 @@ class Nonogram {
         PrintGrid(grid);
         PrintConstraints(rowConstraints);
         PrintConstraints(colConstraints);
+    }
+    
+    private static IList<char[]> GenerateFittingRows(int[] constraint, int width) {
+        return null;
+    }
+    
+    private static bool BreaksColumnConstraint(char[,] grid,int[] constraint, int column) {
+        return false;
     }
 
     private static void PrintGrid(char[,] grid) {
