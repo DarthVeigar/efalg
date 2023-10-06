@@ -8,7 +8,7 @@ namespace Nonogram;
 class Nonogram {
     private static readonly IEnumerator<string> lines = File.ReadLines("nonogram.in").GetEnumerator();
 
-    private const char WHITE = 'O'; // big o, not zero
+    private const char WHITE = 'O';
     private const char BLACK = 'X';
 
     private static string Next() {
@@ -41,18 +41,21 @@ class Nonogram {
 
         // Run tests, TODO remove
         TestBreaksColumnConstraint();
+        TestGeneratePossibleRows();
 
+        /*
         // TODO depending on dimensions, solve row wise or column wise is faster, but not in all cases
         var allPossibleRows = new Dictionary<int, IList<char[]>>();
         for (int i = 0; i < height; i++) {
             allPossibleRows[i] = GeneratePossibleRows(rowConstraints[i], width);
         }
+        */
 
         // TODO want to order by number of possible rows, idea is to start with the row with the least possible rows
         // as we can then eliminate more possibilities faster. Same as when doing by hand. You always start with the 
         // row with the least possible rows.
         var solutions = new List<char[,]>();
-        SolveNonogramRowWise(solutions, allPossibleRows, colConstraints, height, width);
+        //SolveNonogramRowWise(solutions, allPossibleRows, colConstraints, height, width);
 
         if (solutions.Count == 0) {
             Console.WriteLine("No solutions found");
@@ -110,15 +113,81 @@ class Nonogram {
         }
     }
 
-    private static List<char[]> GeneratePossibleRows(int[] constraints, int width) {
+    private static void TestGeneratePossibleRows() {
+        Console.WriteLine("Testing GeneratePossibleRows");
+        int[] constraints = { 2, 1 };
+        int width = 5;
+        var possibleRows = GeneratePossibleRows(constraints, width);
+        Console.WriteLine($"Found {possibleRows.Count} possible rows:");
+        foreach (var possibleRow in possibleRows) {
+            Console.WriteLine(possibleRow);
+        }
+    }
+
+    public static List<char[]> GeneratePossibleRows(int[] constraints, int width) {
+        char[] row = new char[width];
+        for (int i = 0; i < width; i++) {
+            row[i] = WHITE;
+        }
+
         List<char[]> possibleRows = new List<char[]>();
 
-        // TODO still need to implement this, kind of a pain
+        GeneratePossibleRowsHelper(possibleRows, row, constraints, 0, 0);
 
         return possibleRows;
     }
 
+    private static void GeneratePossibleRowsHelper(List<char[]> possibleRows, char[] row, int[] constraints,
+        int position, int blockIndex) {
+        Console.WriteLine($"row: {new string(row)}, position: {position}, blockIndex: {blockIndex}");
+
+        // base case, all blocks have been placed
+        if (blockIndex == constraints.Length) {
+            var copyOfRow = (char[])row.Clone();
+            possibleRows.Add(copyOfRow);
+            return;
+        }
+
+        // Try to place the current block at different positions
+        for (int currentPosition = position;
+             currentPosition <= row.Length - constraints[blockIndex];
+             currentPosition++) {
+            if (blockIndex < constraints.Length) {
+                int blockWidth = constraints[blockIndex];
+                if (CanPlaceBlock(row, currentPosition, blockWidth)) {
+                    // place the block
+                    for (int i = 0; i < blockWidth; i++) {
+                        row[currentPosition + i] = BLACK;
+                    }
+
+                    GeneratePossibleRowsHelper(possibleRows, row, constraints, currentPosition + blockWidth + 1,
+                        blockIndex + 1);
+
+                    // remove the block
+                    for (int i = 0; i < blockWidth; i++) {
+                        row[currentPosition + i] = WHITE; // Reset the positions
+                    }
+                }
+            }
+        }
+    }
+
+    private static bool CanPlaceBlock(char[] row, int position, int blockWidth) {
+        // Check if adding the block at the current position is valid
+        if (position + blockWidth > row.Length)
+            return false;
+
+        // Check if any of the positions are already black
+        for (int i = 0; i < blockWidth; i++) {
+            if (row[position + i] != WHITE)
+                return false;
+        }
+
+        return true;
+    }
+
     private static void TestBreaksColumnConstraint() {
+        Console.WriteLine("Testing BreaksColumnConstraint");
         char[,] grid = new char[,] {
             { 'X', 'X', 'X', 'O', 'O' },
             { 'O', 'X', 'X', 'X', 'O' },
