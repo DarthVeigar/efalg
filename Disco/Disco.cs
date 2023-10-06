@@ -55,21 +55,16 @@ class Disco {
 
     private static void CountSteps(DiscoFloor floor,int numSteps, int prevY,
         int prevX) {
-        // TODO can be done much simpler then backtracking
-
         // look at upper bound of steps and if it is higher than minSteps then return
         if (numSteps >= minSteps && minSteps != -1)
             return;
-
-        // TODO instead of checking all tiles keep track of how many are lit and update when step
+        
         if (AllTilesOn(floor)) {
             if (minSteps == -1 || numSteps < minSteps)
                 minSteps = numSteps;
             return;
         }
-
-        // pick next step
-        // TODO dont' need to look at fields before the current field as jumping order doesn't matter
+        
         for (var y = prevY; y < floor.Height; y++) {
             for (var x = prevX; x < floor.Width; x++) {
                 // find a field that hasn't been stepped on yet
