@@ -8,10 +8,25 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <None Update="nonogramBug.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="nonogramSol.out">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
       <None Update="nonogram.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
       <None Update="nonogram.out">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="nonogramBug.out">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="nonogramMusic.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="nonogramSword.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
     </ItemGroup>
