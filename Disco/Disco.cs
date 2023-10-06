@@ -12,6 +12,7 @@ class Disco {
         return inp.Current;
     }
 
+    // TODO is -1 better or int.MaxValue
     static int minSteps = -1;
 
 
@@ -20,92 +21,126 @@ class Disco {
         using (var outp = new StreamWriter("disco.out")) {
             var w = int.Parse(Next());
             var h = int.Parse(Next());
-            var grid = new bool[w, h];
+            var grid = new bool[h, w];
 
+            int initiallyOn = 0;
             for (var y = 0; y < h; y++) {
                 char[] line = Next().ToCharArray();
                 for (var x = 0; x < w; x++) {
-                    grid[x, y] = line[x] == '1';
+                    if (line[x] == '1') {
+                        grid[y, x] = true;
+                        initiallyOn++;
+                    }
                 }
             }
 
-            CountSteps(grid, new bool[w, h], w, h, 0);
+            DiscoFloor floor = new DiscoFloor(grid, initiallyOn);
 
-            if (minSteps == int.MaxValue) {
+            CountSteps(floor,0, 0, 0);
+
+            if (minSteps == -1) {
                 outp.WriteLine("IMPOSSIBLE");
+#if DEBUG
                 Console.WriteLine("IMPOSSIBLE");
+#endif
             }
             else {
                 outp.WriteLine(minSteps);
+#if DEBUG
                 Console.WriteLine(minSteps);
+#endif
             }
         }
     }
 
-    private static void CountSteps(bool[,] _field, bool[,] _steppedOn, int _w, int _h, int _steps) {
-        // TODO swap x and y order
+    private static void CountSteps(DiscoFloor floor,int numSteps, int prevY,
+        int prevX) {
         // TODO can be done much simpler then backtracking
-        
-        // check if all tiles are lit
-        // TODO instead of checking all tiles keep track of how many are lit and update when step
-        bool allLights = true;
-        for (var y = 0; y < _h; y++) {
-            for (var x = 0; x < _w; x++) {
-                if (!_field[x, y]) {
-                    allLights = false;
-                }
-            }
-        }
 
-        if (allLights) {
-            Console.WriteLine("Found solution with " + _steps + " steps");
-            if (minSteps == BigInteger.Parse("-1") || _steps < minSteps)
-                minSteps = _steps;
+        // look at upper bound of steps and if it is higher than minSteps then return
+        if (numSteps >= minSteps && minSteps != -1)
+            return;
+
+        // TODO instead of checking all tiles keep track of how many are lit and update when step
+        if (AllTilesOn(floor)) {
+            if (minSteps == -1 || numSteps < minSteps)
+                minSteps = numSteps;
             return;
         }
-        // TODO look at upper bound of steps and if it is higher than minSteps then return
 
         // pick next step
         // TODO dont' need to look at fields before the current field as jumping order doesn't matter
-        for (var y = 0; y < _h; y++) {
-            for (var x = 0; x < _w; x++) {
-                if (!_steppedOn[x, y]) {
-                    // make copies of the current state
-                    // TODO dont need copy can just redo it (step back on it)
-                    var steppedOnCopy = new bool[_w, _h];
-                    var fieldCopy = new bool[_w, _h];
-                    for (var cy = 0; cy < _h; cy++) {
-                        for (var cx = 0; cx < _w; cx++) {
-                            steppedOnCopy[cx, cy] = _steppedOn[cx, cy];
-                            fieldCopy[cx, cy] = _field[cx, cy];
-                        }
-                    }
+        for (var y = prevY; y < floor.Height; y++) {
+            for (var x = prevX; x < floor.Width; x++) {
+                // find a field that hasn't been stepped on yet
+                if (!floor.Visited[y, x]) {
+                    // step on it
+                    StepOn(floor, x, y);
+                    floor.Visited[y, x] = true;
 
-                    // step on field (x,y)
-                    _steppedOn[x, y] = true;
-                    _field[x, y] = !_field[x, y];
-                    // TODO use padding to avoid if
-                    if (x > 0)
-                        _field[x - 1, y] = !_field[x - 1, y];
-                    if (y > 0)
-                        _field[x, y - 1] = !_field[x, y - 1];
-                    if (x + 1 < _w)
-                        _field[x + 1, y] = !_field[x + 1, y];
-                    if (y + 1 < _h)
-                        _field[x, y + 1] = !_field[x, y + 1];
+                    CountSteps(floor, numSteps + 1, y, x);
 
-                    // continue the search, perform more steps
-                    CountSteps(_field, _steppedOn, _w, _h, _steps + 1);
-
-                    // restore from copy made above
-                    for (var cy = 0; cy < _h; cy++) {
-                        for (var cx = 0; cx < _w; cx++) {
-                            _steppedOn[cx, cy] = steppedOnCopy[cx, cy];
-                            _field[cx, cy] = fieldCopy[cx, cy];
-                        }
-                    }
+                    // to restore we can just step on it again
+                    StepOn(floor, x, y);
+                    floor.Visited[y, x] = false;
                 }
             }
+        }
+    }
+
+    private static void StepOn(DiscoFloor floor, int x, int y) {
+        // TODO use padding to avoid if
+        // left
+        if (x > 0)
+            floor.TilesOn += SwapTile(floor, x - 1, y);
+        // right
+        if (x < floor.Width - 1)
+            floor.TilesOn += SwapTile(floor, x + 1, y);
+        // top
+        if (y > 0)
+            floor.TilesOn += SwapTile(floor, x, y - 1);
+        // bottom
+        if (y < floor.Height - 1)
+            floor.TilesOn += SwapTile(floor, x, y + 1);
+        // center
+        floor.TilesOn += SwapTile(floor, x, y);
+    }
+    
+    private static int SwapTile(DiscoFloor floor, int x, int y) {
+        floor.Grid[y,x] = !floor.Grid[y, x];
+        // return 1 is now on and -1 if now off
+        return floor.Grid[y, x] ? 1 : -1;
+    }
+
+    private static bool AllTilesOn(DiscoFloor floor) {
+        return floor.TilesOn == floor.NumTiles;
+        /*
+        for (var y = 0; y < grid.GetLength(0); y++) {
+            for (var x = 0; x < grid.GetLength(1); x++) {
+                if (!grid[y, x])
+                    return false;
+            }
+        }
+
+        return true;
+        */
+    }
+
+    class DiscoFloor {
+        public bool[,] Grid;
+        public int Width;
+        public int Height;
+        public int NumTiles => Width * Height;
+        
+        public bool[,] Visited;
+        public int TilesOn;
+        
+        public DiscoFloor(bool[,] grid, int initiallyOn) {
+            Grid = grid;
+            Width = Grid.GetLength(1);
+            Height = Grid.GetLength(0);
+            Visited = new bool[Height, Width];
+            TilesOn = initiallyOn;
         }
     }
 }

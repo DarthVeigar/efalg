@@ -26,9 +26,10 @@ class Mosaic {
             // only allow square tiles
             tiles.Add(new Tile(i, i));
         }
+
         // looking at big tiles first is faster
         tiles = tiles.OrderByDescending(tile => tile.Width).ToList();
-        
+
 #if DEBUG
         foreach (var tile in tiles) {
             Console.WriteLine($"Tile: {tile.Height}x{tile.Width}");
@@ -41,7 +42,7 @@ class Mosaic {
             Console.WriteLine($"Mosaic: {mosaicField.Height}x{mosaicField.Width}");
         }
 #endif
-        
+
         int numMosaics = GetUniqueMosaics(mosaicFields, tiles);
 #if DEBUG
         Console.WriteLine(numMosaics);
@@ -50,33 +51,41 @@ class Mosaic {
     }
 
     static int GetUniqueMosaics(List<MosaicField> mosaicFields, List<Tile> tiles) {
-        
         // if we only have 1x1 tiles, we can only have 2 unique mosaics per field
         if (tiles.All(tile => tile.Height == 1)) {
+#if DEBUG
+            Console.WriteLine("Only 1x1 tiles");
+#endif
             return mosaicFields.Count * 2;
         }
-        
+
         int uniqueMosaics = 0;
         foreach (var mosaicField in mosaicFields) {
 #if DEBUG
             Console.WriteLine($"Starting Mosaic: {mosaicField.Height}x{mosaicField.Width}");
 #endif
             /* Some pre-checks to speed up the algorithm */
-            
+
             // if the field is smaller than the smallest tile, skip it
             if (mosaicField.Height < tiles.Min(tile => tile.Height) ||
                 mosaicField.Width < tiles.Min(tile => tile.Width)) {
+# if DEBUG
+                Console.WriteLine("Field too small");
+# endif
                 continue;
             }
-            
+
             // if the field is 1xZ and we have a tile of size 1x1, we know there are only 2 unique mosaics (1xZ and Zx1)
             if (mosaicField.Height == 1 && tiles.Any(tile => tile.Height == 1)) {
+# if DEBUG
+                Console.WriteLine("Field has height 1 and we have a 1x1 tile => 2 unique mosaics");
+# endif
                 uniqueMosaics += 2;
                 continue;
             }
-            
+
             /* End of pre-checks */
-            
+
             var result = GetUniqueMosaicsHelper(mosaicField, tiles, 0, 0);
             // count square only once
             if (mosaicField.Width == mosaicField.Height) {
