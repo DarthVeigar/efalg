@@ -21,8 +21,8 @@ class Nonogram {
         using var outp = new StreamWriter("fizzbuzz.out");
 
         var dimensions = Next().Split(' ');
-        var height = int.Parse(dimensions[0]);
-        var width = int.Parse(dimensions[1]) - 2;
+        var width = int.Parse(dimensions[0]); // m
+        var height = int.Parse(dimensions[1]) - 2; // n
 
         Console.WriteLine($"Height: {height}, Width: {width}");
 
@@ -30,32 +30,40 @@ class Nonogram {
         var rowConstraints = new int[height][];
         var colConstraints = new int[width][];
         Next(); // blank line
-        for (int i = 0; i < width; i++) {
-            colConstraints[i] = Next().Split(' ').Select(int.Parse).ToArray();
-        }
-
-        Next(); // blank line
         for (int i = 0; i < height; i++) {
             rowConstraints[i] = Next().Split(' ').Select(int.Parse).ToArray();
         }
 
-        // Run tests, TODO remove
-        TestBreaksColumnConstraint();
-        TestGeneratePossibleRows();
+        Next(); // blank line
+        for (int i = 0; i < width; i++) {
+            colConstraints[i] = Next().Split(' ').Select(int.Parse).ToArray();
+        }
 
-        /*
+        //TestBreaksColumnConstraint();
+        //TestGeneratePossibleRows();
+
         // TODO depending on dimensions, solve row wise or column wise is faster, but not in all cases
-        var allPossibleRows = new Dictionary<int, IList<char[]>>();
+        var allPossibleRows = new IList<char[]>[height];
         for (int i = 0; i < height; i++) {
             allPossibleRows[i] = GeneratePossibleRows(rowConstraints[i], width);
         }
-        */
 
-        // TODO want to order by number of possible rows, idea is to start with the row with the least possible rows
+        for (int row = 0; row < height; row++) {
+            Console.WriteLine($"Row {row}: constraints: {string.Join(" ", rowConstraints[row])}");
+            foreach (var possibleRow in allPossibleRows[row]) {
+                Console.WriteLine(possibleRow);
+            }
+        }
+
+        // TODO want to do some presolving so that some branches can be killed early
+
+        // TODO want to order by number of possible rows
+        // idea is to start with the row with the least possible rows
         // as we can then eliminate more possibilities faster. Same as when doing by hand. You always start with the 
         // row with the least possible rows.
-        var solutions = new List<char[,]>();
-        //SolveNonogramRowWise(solutions, allPossibleRows, colConstraints, height, width);
+
+        var solutions = new List<char[][]>();
+        SolveNonogramRowWise(solutions, allPossibleRows, colConstraints, height, width);
 
         if (solutions.Count == 0) {
             Console.WriteLine("No solutions found");
@@ -70,8 +78,8 @@ class Nonogram {
     }
 
     private static void SolveNonogramRowWise(
-        IList<char[,]> solutions,
-        Dictionary<int, IList<char[]>> allPossibleRows,
+        IList<char[][]> solutions,
+        IList<char[]>[] allPossibleRows,
         int[][] colConstraints,
         int height,
         int width) {
@@ -79,34 +87,37 @@ class Nonogram {
     }
 
     private static void SolveNonogramRowWiseHelper(
-        IList<char[,]> solutions,
-        Dictionary<int, IList<char[]>> allPossibleRows,
+        IList<char[][]> solutions,
+        IList<char[]>[] allPossibleRows,
         int[][] colConstraints,
-        char[,] grid,
+        char[][] grid,
         int currentRow) {
-        // TODO the backtracking part, when going back up the tree and trying a diff row possibility, just set the new one
-
-        // base case, we have reached the end of the grid
-        if (currentRow == grid.GetLength(0)) {
-            // TODO is this a guaranteed solution?
-            // deep copy the grid, as we are going to continue to modify it
-            char[,] copy = grid.Clone() as char[,];
-            solutions.Add(copy);
-            return;
-        }
-
+        
         // check if we have broken any column constraints
-        for (int i = 0; i < grid.GetLength(1); i++) {
+        for (int i = 0; i < grid[0].Length; i++) {
             if (BreaksColumnConstraint(grid, colConstraints[i], i)) {
                 return;
             }
+        }
+        
+        // base case, we have reached the end of the grid
+        if (currentRow == grid.GetLength(0)) {
+            // deep copy the grid, as we are going to continue to modify it
+            var copyOfGrid = new char[grid.Length][];
+            for (int i = 0; i < grid[0].Length; i++) {
+                copyOfGrid[i] = (char[])grid[i].Clone();
+            }
+
+            solutions.Add(copyOfGrid);
+            return;
         }
 
         var possibleRows = allPossibleRows[currentRow];
         foreach (var possibleRow in possibleRows) {
             // set the current row to the possible row
-            int width = grid.GetLength(1);
-            Array.Copy(possibleRow, 0, grid, currentRow * width, width);
+            for (int i = 0; i < grid[0].Length; i++) {
+                grid[currentRow][i] = possibleRow[i];
+            }
 
             SolveNonogramRowWiseHelper(solutions, allPossibleRows, colConstraints, grid, currentRow + 1);
             // we don't need to reset the grid, as we are going to overwrite it anyway
@@ -139,8 +150,6 @@ class Nonogram {
 
     private static void GeneratePossibleRowsHelper(List<char[]> possibleRows, char[] row, int[] constraints,
         int position, int blockIndex) {
-        Console.WriteLine($"row: {new string(row)}, position: {position}, blockIndex: {blockIndex}");
-
         // base case, all blocks have been placed
         if (blockIndex == constraints.Length) {
             var copyOfRow = (char[])row.Clone();
@@ -148,7 +157,7 @@ class Nonogram {
             return;
         }
 
-        // Try to place the current block at different positions
+        // Try to place the current block at all positions to the right
         for (int currentPosition = position;
              currentPosition <= row.Length - constraints[blockIndex];
              currentPosition++) {
@@ -165,7 +174,7 @@ class Nonogram {
 
                     // remove the block
                     for (int i = 0; i < blockWidth; i++) {
-                        row[currentPosition + i] = WHITE; // Reset the positions
+                        row[currentPosition + i] = WHITE;
                     }
                 }
             }
@@ -173,11 +182,11 @@ class Nonogram {
     }
 
     private static bool CanPlaceBlock(char[] row, int position, int blockWidth) {
-        // Check if adding the block at the current position is valid
+        // Check if there is space for the block
         if (position + blockWidth > row.Length)
             return false;
 
-        // Check if any of the positions are already black
+        // Check if a block is already there
         for (int i = 0; i < blockWidth; i++) {
             if (row[position + i] != WHITE)
                 return false;
@@ -188,12 +197,12 @@ class Nonogram {
 
     private static void TestBreaksColumnConstraint() {
         Console.WriteLine("Testing BreaksColumnConstraint");
-        char[,] grid = new char[,] {
-            { 'X', 'X', 'X', 'O', 'O' },
-            { 'O', 'X', 'X', 'X', 'O' },
-            { 'O', 'O', 'O', 'X', 'X' },
-            { 'X', 'X', 'O', 'O', 'X' },
-            { 'X', 'O', 'O', 'X', 'X' }
+        var grid = new char[][] {
+            new char[] { 'X', 'X', 'X', 'O', 'O' },
+            new char[] { 'O', 'X', 'X', 'X', 'O' },
+            new char[] { 'O', 'O', 'O', 'X', 'X' },
+            new char[] { 'X', 'X', 'O', 'O', 'X' },
+            new char[] { 'X', 'O', 'O', 'X', 'X' }
         };
 
         int[] constraint = { 2, 1 };
@@ -209,19 +218,22 @@ class Nonogram {
     }
 
 
-    private static bool BreaksColumnConstraint(char[,] grid, int[] constraint, int column) {
-        // TODO this seems very overkill, but it works
+    private static bool BreaksColumnConstraint(char[][] grid, int[] constraint, int column) {
         int height = grid.GetLength(0);
-        bool inBlackBlock = false;
-        int currentBlackBlockLength = 0;
-        int currentBlock = 0;
-        int requiredBlacks = constraint.Sum();
+        int requiredBlacks = constraint.Sum(); // TODO this could be done when reading the constraints
         int numBlacks = 0;
+        // count blacks
         for (int i = 0; i < height; i++) {
-            if (grid[i, column] == BLACK) {
+            if (grid[i][column] == BLACK) {
                 numBlacks++;
             }
         }
+
+        bool inBlackBlock = false;
+        int currentBlackBlockLength = 0;
+        int currentBlock = 0;
+
+        // TODO reordering this might be faster due to branch prediction
 
         // not all rows have been done yet, so still possible
         if (numBlacks < requiredBlacks) {
@@ -234,7 +246,7 @@ class Nonogram {
         }
 
         for (int i = 0; i < height; i++) {
-            char currentElement = grid[i, column];
+            char currentElement = grid[i][column];
             if (currentElement == BLACK) {
                 // starting a new black block
                 if (!inBlackBlock) {
@@ -253,6 +265,7 @@ class Nonogram {
                 currentBlackBlockLength = 0;
                 currentBlock++;
             }
+            // TODO is this really needed?
             // previous was already white
             else {
                 inBlackBlock = false;
@@ -268,35 +281,37 @@ class Nonogram {
         return false;
     }
 
-    private static char[,] GetEmptyGrid(int height, int width) {
-        var grid = new char[height, width];
+    private static char[][] GetEmptyGrid(int height, int width) {
+        var grid = new char[height][];
         for (int i = 0; i < height; i++) {
+            grid[i] = new char[width];
             for (int j = 0; j < width; j++) {
-                grid[i, j] = WHITE;
+                grid[i][j] = WHITE;
             }
         }
 
         return grid;
     }
 
-    private static void PrintRow(char[,] grid, int row) {
-        for (int i = 0; i < grid.GetLength(1); i++) {
-            Console.Write(grid[row, i] + " ");
+    private static void PrintRow(char[][] grid, int row) {
+        for (int i = 0; i < grid[0].Length; i++) {
+            Console.Write(grid[row][i] + " ");
+        }
+        
+
+        Console.WriteLine();
+    }
+
+    private static void PrintColumn(char[][] grid, int column) {
+        for (int i = 0; i < grid.Length; i++) {
+            Console.Write(grid[i][column] + " ");
         }
 
         Console.WriteLine();
     }
 
-    private static void PrintColumn(char[,] grid, int column) {
-        for (int i = 0; i < grid.GetLength(0); i++) {
-            Console.Write(grid[i, column] + " ");
-        }
-
-        Console.WriteLine();
-    }
-
-    private static void PrintGrid(char[,] grid) {
-        for (int i = 0; i < grid.GetLength(0); i++) {
+    private static void PrintGrid(char[][] grid) {
+        for (int i = 0; i < grid.Length; i++) {
             PrintRow(grid, i);
         }
     }
