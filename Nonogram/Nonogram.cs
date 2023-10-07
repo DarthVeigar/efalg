@@ -100,11 +100,6 @@ class Nonogram {
         // set some guaranteed black fields, so branches can be killed early
         Presolve(grid, allPossibleRows, allPossibleColumns);
 
-#if DEBUG
-        Console.WriteLine("After presolving got the following:");
-        PrintGrid(grid);
-#endif
-
         var solutions = new List<char[][]>();
         SolveNonogramRowWise(solutions, allPossibleRows, rowOrder, colConstraints, grid, 0);
 
@@ -129,12 +124,16 @@ class Nonogram {
     }
 
     private static void Presolve(char[][] grid, IList<char[]>[] allPossibleRows, IList<char[]>[] allPossibleColumns) {
+        int fieldsSet = 0;
         // Set black fields that are in the same place for all possible rows, i.e., intersection for rows
         for (int row = 0; row < grid.Length; row++) {
-            char[] commonBlacks = new char[grid[0].Length];
             bool isBlackForAll = true;
 
             for (int col = 0; col < grid[0].Length; col++) {
+                // already set it so we can skip
+                if (grid[row][col] == BLACK) {
+                    break;
+                }
                 foreach (var possibleRow in allPossibleRows[row]) {
                     if (possibleRow[col] != BLACK) {
                         isBlackForAll = false;
@@ -142,19 +141,24 @@ class Nonogram {
                     }
                 }
 
-                commonBlacks[col] = isBlackForAll ? BLACK : WHITE;
+                if (isBlackForAll) {
+                    grid[row][col] = BLACK;
+                    fieldsSet++;
+                }
+
                 isBlackForAll = true;
             }
-
-            grid[row] = commonBlacks;
         }
 
         // Same for columns but without overwriting already set black fields
         for (int col = 0; col < grid[0].Length; col++) {
-            char[] commonBlacks = new char[grid.Length];
             bool isBlackForAll = true;
 
             for (int row = 0; row < grid.Length; row++) {
+                // already set it so we can skip
+                if (grid[row][col] == BLACK) {
+                    break;
+                }
                 foreach (var possibleCol in allPossibleColumns[col]) {
                     if (possibleCol[row] != BLACK) {
                         isBlackForAll = false;
@@ -162,36 +166,47 @@ class Nonogram {
                     }
                 }
 
-                commonBlacks[row] = isBlackForAll ? BLACK : WHITE;
-                isBlackForAll = true;
-            }
-
-            for (int row = 0; row < grid.Length; row++) {
-                // Only set black fields if they were not already set by row intersection
-                if (grid[row][col] != BLACK) {
-                    grid[row][col] = commonBlacks[row];
+                if (isBlackForAll) {
+                    grid[row][col] = BLACK;
+                    fieldsSet++;
                 }
+
+                isBlackForAll = true;
             }
         }
 
-        // remove all rows that are not possible anymore
+        // remove all rows and columns that are not possible anymore
         int rowsRemoved = 0;
+        int colsRemoved = 0;
         for (int row = 0; row < grid.Length; row++) {
             for (int col = 0; col < grid[0].Length; col++) {
                 if (grid[row][col] == BLACK) {
                     for (int i = 0; i < allPossibleRows[row].Count; i++) {
                         if (allPossibleRows[row][i][col] != BLACK) {
                             allPossibleRows[row].RemoveAt(i);
-                            i--;
                             rowsRemoved++;
+                        }
+                    }
+
+                    for (int i = 0; i < allPossibleColumns[col].Count; i++) {
+                        if (allPossibleColumns[col][i][row] != BLACK) {
+                            allPossibleColumns[col].RemoveAt(i);
+                            colsRemoved++;
                         }
                     }
                 }
             }
         }
 #if DEBUG
+        Console.WriteLine($"Set {fieldsSet} fields");
         Console.WriteLine($"Removed {rowsRemoved} rows");
+        Console.WriteLine($"Removed {colsRemoved} columns");
+        PrintGrid(grid);
 #endif
+        // Since we have removed rows and columns maybe we can set more fields
+        if (fieldsSet > 0) {
+            Presolve(grid, allPossibleRows, allPossibleColumns);
+        }
     }
 
     private static void SolveNonogramRowWise(IList<char[][]> solutions,
