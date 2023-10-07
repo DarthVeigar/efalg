@@ -1,11 +1,12 @@
 ﻿//code by george.rowlands@students.fhnw.ch
 
+using System.Diagnostics;
 using System.Globalization;
 
 namespace Nonogram;
 
 class Nonogram {
-    private static readonly IEnumerator<string> lines = File.ReadLines("nonogramSword.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("samples/nonogramOriginal.in").GetEnumerator();
 
     private const char WHITE = '.';
     private const char GRAY = '?';
@@ -16,9 +17,11 @@ class Nonogram {
         return lines.Current;
     }
 
-    static void Main() {
+    public static void Main() {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
-        using var outp = new StreamWriter("nonogramBug.out");
+        using var outp = new StreamWriter("nonogram.out");
+
+        var stopwatch = Stopwatch.StartNew();
 
         var dimensions = Next().Split(' ');
         var width = int.Parse(dimensions[0]); // m
@@ -62,17 +65,51 @@ class Nonogram {
 
 #if DEBUG
         for (int row = 0; row < height; row++) {
-            Console.WriteLine($"Row {row}: constraints: {string.Join(" ", rowConstraints[row])}");
+            Console.WriteLine($"Row {row}: constraints: {string.Join(" ", rowConstraints[row].Values)}");
             foreach (var possibleRow in allPossibleRows[row]) {
                 Console.WriteLine(possibleRow);
             }
         }
 #endif
 
-        // TODO want to do some presolving so that some branches can be killed early
+        var allPossibleColumns = new IList<char[]>[width];
+        for (int i = 0; i < width; i++) {
+            allPossibleColumns[i] = GeneratePossibleColumns(colConstraints[i], height);
+        }
+
+        var colOrder = allPossibleColumns.Select((possibleColumns, index) => new { possibleColumns, index })
+            .OrderBy(x => x.possibleColumns.Count).Select(x => x.index).ToArray();
+
+#if DEBUG
+        Console.WriteLine($"Column order: {string.Join(" ", colOrder)}");
+#endif
+
+#if DEBUG
+        for (int col = 0; col < width; col++) {
+            Console.WriteLine($"Column {col}: constraints: {string.Join(" ", colConstraints[col].Values)}");
+            foreach (var possibleColumn in allPossibleColumns[col]) {
+                Console.WriteLine(possibleColumn);
+            }
+        }
+#endif
+
+        var grid = GetEmptyGrid(height, width);
+
+        int numRowsBefore = 0;
+
+        // set some guaranteed black fields, so branches can be killed early
+        Presolve(grid, allPossibleRows, allPossibleColumns);
+
+#if DEBUG
+        Console.WriteLine("After presolving got the following:");
+        PrintGrid(grid);
+#endif
 
         var solutions = new List<char[][]>();
-        SolveNonogramRowWise(solutions, allPossibleRows, rowOrder, colConstraints, height, width);
+        SolveNonogramRowWise(solutions, allPossibleRows, rowOrder, colConstraints, grid, 0);
+
+        stopwatch.Stop();
+        Console.WriteLine($"Took {stopwatch.ElapsedMilliseconds} ms");
 
         if (solutions.Count == 0) {
             Console.WriteLine("No solutions found");
@@ -82,21 +119,82 @@ class Nonogram {
             foreach (var solution in solutions) {
                 PrintGrid(solution);
                 Console.WriteLine();
+                for (int row = 0; row < solution.Length; row++) {
+                    outp.Write(new string(solution[row]));
+                }
+
+                outp.WriteLine();
             }
         }
     }
 
-    private static void SolveNonogramRowWise(IList<char[][]> solutions,
-        IList<char[]>[] allPossibleRows,
-        int[] rowOrder,
-        Constraint[] colConstraints,
-        int height,
-        int width) {
-        SolveNonogramRowWiseHelper(solutions, allPossibleRows, rowOrder, colConstraints, GetEmptyGrid(height, width),
-            0);
+    private static void Presolve(char[][] grid, IList<char[]>[] allPossibleRows, IList<char[]>[] allPossibleColumns) {
+        // Set black fields that are in the same place for all possible rows, i.e., intersection for rows
+        for (int row = 0; row < grid.Length; row++) {
+            char[] commonBlacks = new char[grid[0].Length];
+            bool isBlackForAll = true;
+
+            for (int col = 0; col < grid[0].Length; col++) {
+                foreach (var possibleRow in allPossibleRows[row]) {
+                    if (possibleRow[col] != BLACK) {
+                        isBlackForAll = false;
+                        break;
+                    }
+                }
+
+                commonBlacks[col] = isBlackForAll ? BLACK : WHITE;
+                isBlackForAll = true;
+            }
+
+            grid[row] = commonBlacks;
+        }
+
+        // Same for columns but without overwriting already set black fields
+        for (int col = 0; col < grid[0].Length; col++) {
+            char[] commonBlacks = new char[grid.Length];
+            bool isBlackForAll = true;
+
+            for (int row = 0; row < grid.Length; row++) {
+                foreach (var possibleCol in allPossibleColumns[col]) {
+                    if (possibleCol[row] != BLACK) {
+                        isBlackForAll = false;
+                        break;
+                    }
+                }
+
+                commonBlacks[row] = isBlackForAll ? BLACK : WHITE;
+                isBlackForAll = true;
+            }
+
+            for (int row = 0; row < grid.Length; row++) {
+                // Only set black fields if they were not already set by row intersection
+                if (grid[row][col] != BLACK) {
+                    grid[row][col] = commonBlacks[row];
+                }
+            }
+        }
+
+        // remove all rows that are not possible anymore
+        int rowsRemoved = 0;
+        for (int row = 0; row < grid.Length; row++) {
+            for (int col = 0; col < grid[0].Length; col++) {
+                if (grid[row][col] == BLACK) {
+                    for (int i = 0; i < allPossibleRows[row].Count; i++) {
+                        if (allPossibleRows[row][i][col] != BLACK) {
+                            allPossibleRows[row].RemoveAt(i);
+                            i--;
+                            rowsRemoved++;
+                        }
+                    }
+                }
+            }
+        }
+#if DEBUG
+        Console.WriteLine($"Removed {rowsRemoved} rows");
+#endif
     }
 
-    private static void SolveNonogramRowWiseHelper(IList<char[][]> solutions,
+    private static void SolveNonogramRowWise(IList<char[][]> solutions,
         IList<char[]>[] allPossibleRows,
         int[] rowOrder,
         Constraint[] colConstraints,
@@ -110,7 +208,8 @@ class Nonogram {
                 if (grid[previousWorkingRow][i] == BLACK) {
                     if (BreaksColumnConstraint(grid, colConstraints[i], i)) {
 #if DEBUG
-                Console.WriteLine($"Column {i} breaks constraint: {string.Join(" ", colConstraints[i])}");
+                        Console.WriteLine(
+                            $"Column {i} breaks constraint: {string.Join(" ", colConstraints[i].Values)}");
 #endif
                         return;
                     }
@@ -118,8 +217,12 @@ class Nonogram {
             }
         }
 
-        // base case, we have gone through all rows
+        // we have gone through all rows and know that no column constraints are broken
         if (currentRow == grid.GetLength(0)) {
+#if DEBUG
+            Console.WriteLine($"Found solution!");
+#endif
+
             // deep copy the grid, as we are going to continue to modify it
             var copyOfGrid = new char[grid.Length][];
             for (int i = 0; i < grid.Length; i++) {
@@ -132,10 +235,6 @@ class Nonogram {
 
         // the actual row we are working on, as we might have reordered the rows
         var workingRow = rowOrder[currentRow];
-#if DEBUG
-        Console.WriteLine($"Solving row {workingRow}");
-        PrintGrid(grid);
-#endif
 
         var possibleRows = allPossibleRows[workingRow];
         foreach (var possibleRow in possibleRows) {
@@ -144,7 +243,12 @@ class Nonogram {
                 grid[workingRow][i] = possibleRow[i];
             }
 
-            SolveNonogramRowWiseHelper(solutions, allPossibleRows, rowOrder, colConstraints, grid, currentRow + 1);
+#if DEBUG
+            Console.WriteLine($"Solving row {workingRow}");
+            PrintGrid(grid);
+#endif
+
+            SolveNonogramRowWise(solutions, allPossibleRows, rowOrder, colConstraints, grid, currentRow + 1);
             // clear the row when backtracking
             for (int i = 0; i < grid[0].Length; i++) {
                 grid[workingRow][i] = WHITE;
@@ -178,7 +282,7 @@ class Nonogram {
 
     private static void GeneratePossibleRowsHelper(List<char[]> possibleRows, char[] row, Constraint constraint,
         int position, int blockIndex) {
-        // base case, all blocks have been placed
+        // Base case, all blocks have been placed
         if (blockIndex == constraint.Length) {
             var copyOfRow = (char[])row.Clone();
             possibleRows.Add(copyOfRow);
@@ -191,8 +295,8 @@ class Nonogram {
              currentPosition++) {
             if (blockIndex < constraint.Length) {
                 int blockWidth = constraint.Values[blockIndex];
-                if (CanPlaceBlock(row, currentPosition, blockWidth)) {
-                    // place the block
+                if (CanPlaceBlockInRow(row, currentPosition, blockWidth)) {
+                    // Place the block
                     for (int i = 0; i < blockWidth; i++) {
                         row[currentPosition + i] = BLACK;
                     }
@@ -200,7 +304,7 @@ class Nonogram {
                     GeneratePossibleRowsHelper(possibleRows, row, constraint, currentPosition + blockWidth + 1,
                         blockIndex + 1);
 
-                    // remove the block
+                    // Remove the block
                     for (int i = 0; i < blockWidth; i++) {
                         row[currentPosition + i] = WHITE;
                     }
@@ -209,7 +313,7 @@ class Nonogram {
         }
     }
 
-    private static bool CanPlaceBlock(char[] row, int position, int blockWidth) {
+    private static bool CanPlaceBlockInRow(char[] row, int position, int blockWidth) {
         // Check if there is space for the block
         if (position + blockWidth > row.Length)
             return false;
@@ -222,6 +326,69 @@ class Nonogram {
 
         return true;
     }
+
+    private static List<char[]> GeneratePossibleColumns(Constraint constraint, int height) {
+        char[] column = new char[height];
+        for (int i = 0; i < height; i++) {
+            column[i] = WHITE;
+        }
+
+        List<char[]> possibleColumns = new List<char[]>();
+
+        GeneratePossibleColumnsHelper(possibleColumns, column, constraint, 0, 0);
+
+        return possibleColumns;
+    }
+
+    private static void GeneratePossibleColumnsHelper(List<char[]> possibleColumns, char[] column,
+        Constraint constraint,
+        int position, int blockIndex) {
+        // Base case, all blocks have been placed
+        if (blockIndex == constraint.Length) {
+            var copyOfColumn = (char[])column.Clone();
+            possibleColumns.Add(copyOfColumn);
+            return;
+        }
+
+        // Try to place the current block at all positions to the bottom
+        for (int currentPosition = position;
+             currentPosition <= column.Length - constraint.Values[blockIndex];
+             currentPosition++) {
+            if (blockIndex < constraint.Length) {
+                int blockHeight = constraint.Values[blockIndex];
+                if (CanPlaceBlockInColumn(column, currentPosition, blockHeight)) {
+                    // Place the block
+                    for (int i = 0; i < blockHeight; i++) {
+                        column[currentPosition + i] = BLACK;
+                    }
+
+                    GeneratePossibleColumnsHelper(possibleColumns, column, constraint,
+                        currentPosition + blockHeight + 1,
+                        blockIndex + 1);
+
+                    // Remove the block
+                    for (int i = 0; i < blockHeight; i++) {
+                        column[currentPosition + i] = WHITE;
+                    }
+                }
+            }
+        }
+    }
+
+    private static bool CanPlaceBlockInColumn(char[] column, int position, int blockHeight) {
+        // Check if there is space for the block
+        if (position + blockHeight > column.Length)
+            return false;
+
+        // Check if a block is already there
+        for (int i = 0; i < blockHeight; i++) {
+            if (column[position + i] != WHITE)
+                return false;
+        }
+
+        return true;
+    }
+
 
     private static void TestBreaksColumnConstraint() {
         Console.WriteLine("Testing BreaksColumnConstraint");
@@ -237,7 +404,6 @@ class Nonogram {
 
         PrintConstraint(constraint);
 
-        // Test the function with different columns
         for (int column = 0; column < grid.GetLength(1); column++) {
             bool result = BreaksColumnConstraint(grid, constraint, column);
             PrintColumn(grid, column);
@@ -248,10 +414,11 @@ class Nonogram {
 
     private static bool BreaksColumnConstraint(char[][] grid, Constraint constraint, int column) {
         int height = grid.GetLength(0);
-        int requiredBlacks = constraint.Sum;
+        int requiredBlacks = constraint.Sum; // precalculated now
         int numBlacks = 0;
         // count blacks
         for (int i = 0; i < height; i++) {
+            // offset is always same so not too slow?
             if (grid[i][column] == BLACK) {
                 numBlacks++;
             }
@@ -261,49 +428,43 @@ class Nonogram {
         int currentBlackBlockLength = 0;
         int currentBlock = 0;
 
-        // TODO reordering this might be faster due to branch prediction
+        // checking this first should be better for branch prediction, who knows
+        if (numBlacks == requiredBlacks) {
+            for (int i = 0; i < height; i++) {
+                char currentElement = grid[i][column];
+                if (currentElement == BLACK) {
+                    // starting a new black block
+                    if (!inBlackBlock) {
+                        inBlackBlock = true;
+                    }
 
-        // not all rows have been done yet, so still possible
-        if (numBlacks < requiredBlacks) {
-            return false;
-        }
-
-        // too many blacks, so broken
-        if (numBlacks > requiredBlacks) {
-            return true;
-        }
-
-        for (int i = 0; i < height; i++) {
-            char currentElement = grid[i][column];
-            if (currentElement == BLACK) {
-                // starting a new black block
-                if (!inBlackBlock) {
-                    inBlackBlock = true;
+                    currentBlackBlockLength++;
                 }
+                // black block just ended
+                else if (currentElement == WHITE && inBlackBlock) {
+                    if (currentBlackBlockLength != constraint.Values[currentBlock]) {
+                        return true;
+                    }
 
-                currentBlackBlockLength++;
-            }
-            // black block just ended
-            else if (currentElement == WHITE && inBlackBlock) {
-                if (currentBlackBlockLength != constraint.Values[currentBlock]) {
-                    return true;
+                    inBlackBlock = false;
+                    currentBlackBlockLength = 0;
+                    currentBlock++;
                 }
-
-                inBlackBlock = false;
-                currentBlackBlockLength = 0;
-                currentBlock++;
+                // previous was already white
+                else {
+                    inBlackBlock = false;
+                    currentBlackBlockLength = 0;
+                }
             }
-            // TODO is this really needed?
-            // previous was already white
-            else {
-                inBlackBlock = false;
-                currentBlackBlockLength = 0;
+
+            // check if last block is correct
+            if (inBlackBlock && currentBlackBlockLength != constraint.Values[currentBlock]) {
+                return true;
             }
         }
-
-        // check if last block is correct
-        if (inBlackBlock && currentBlackBlockLength != constraint.Values[currentBlock]) {
-            return true;
+        else {
+            // if to many blacks then has to be wrong if not enough yet then could still be correct
+            return numBlacks > requiredBlacks;
         }
 
         return false;
@@ -359,7 +520,7 @@ class Nonogram {
             PrintConstraint(constraint);
         }
     }
-    
+
     private class Constraint {
         public int[] Values { get; }
         public int Sum { get; }
