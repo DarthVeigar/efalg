@@ -8,27 +8,28 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <None Update="nonogramBug.in">
+      <None Update="samples\nonogramBug.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="nonogramSol.out">
+      <None Update="samples\nonogramBug.out">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="nonogram.in">
+      <None Update="samples\nonogramMusic.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="nonogram.out">
+      <None Update="samples\nonogramOriginal.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="nonogramBug.out">
+      <None Update="samples\nonogramOriginial.out">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="nonogramMusic.in">
+      <None Update="samples\nonogramSword.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="nonogramSword.in">
-        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-      </None>
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="BenchmarkDotNet" Version="0.13.9" />
     </ItemGroup>
 
 </Project>
