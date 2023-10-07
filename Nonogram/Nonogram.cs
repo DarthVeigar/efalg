@@ -6,7 +6,7 @@ using System.Globalization;
 namespace Nonogram;
 
 class Nonogram {
-    private static readonly IEnumerator<string> lines = File.ReadLines("samples/nonogramOriginal.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("samples/nonogramElephant.in").GetEnumerator();
 
     private const char WHITE = '.';
     private const char GRAY = '?';
@@ -52,24 +52,8 @@ class Nonogram {
             allPossibleRows[i] = GeneratePossibleRows(rowConstraints[i], width);
         }
 
-        // order by number of possible rows
-        // idea is to start with the row with the least possible rows
-        // as we can then eliminate more possibilities faster. Same as when doing by hand. You always start with the 
-        // row with the least possible rows.
-        var rowOrder = allPossibleRows.Select((possibleRows, index) => new { possibleRows, index })
-            .OrderBy(x => x.possibleRows.Count).Select(x => x.index).ToArray();
-
 #if DEBUG
-        Console.WriteLine($"Row order: {string.Join(" ", rowOrder)}");
-#endif
-
-#if DEBUG
-        for (int row = 0; row < height; row++) {
-            Console.WriteLine($"Row {row}: constraints: {string.Join(" ", rowConstraints[row].Values)}");
-            foreach (var possibleRow in allPossibleRows[row]) {
-                Console.WriteLine(possibleRow);
-            }
-        }
+        Console.WriteLine("Generated all possible rows");
 #endif
 
         var allPossibleColumns = new IList<char[]>[width];
@@ -77,20 +61,8 @@ class Nonogram {
             allPossibleColumns[i] = GeneratePossibleColumns(colConstraints[i], height);
         }
 
-        var colOrder = allPossibleColumns.Select((possibleColumns, index) => new { possibleColumns, index })
-            .OrderBy(x => x.possibleColumns.Count).Select(x => x.index).ToArray();
-
 #if DEBUG
-        Console.WriteLine($"Column order: {string.Join(" ", colOrder)}");
-#endif
-
-#if DEBUG
-        for (int col = 0; col < width; col++) {
-            Console.WriteLine($"Column {col}: constraints: {string.Join(" ", colConstraints[col].Values)}");
-            foreach (var possibleColumn in allPossibleColumns[col]) {
-                Console.WriteLine(possibleColumn);
-            }
-        }
+        Console.WriteLine("Generated all possible cols");
 #endif
 
         var grid = GetEmptyGrid(height, width);
@@ -98,7 +70,35 @@ class Nonogram {
         int numRowsBefore = 0;
 
         // set some guaranteed black fields, so branches can be killed early
-        Presolve(grid, allPossibleRows, allPossibleColumns);
+        PreSolve(grid, allPossibleRows, allPossibleColumns, rowConstraints, colConstraints);
+
+        // order by number of possible rows
+        // idea is to start with the row with the least possible rows
+        // as we can then eliminate more possibilities faster. Same as when doing by hand. You always start with the 
+        // row with the least possible rows.
+        var rowOrder = allPossibleRows.Select((possibleRows, index) => new { possibleRows, index })
+            .OrderBy(x => x.possibleRows.Count).Select(x => x.index).ToArray();
+
+        var colOrder = allPossibleColumns.Select((possibleColumns, index) => new { possibleColumns, index })
+            .OrderBy(x => x.possibleColumns.Count).Select(x => x.index).ToArray();
+
+#if DEBUG
+        Console.WriteLine($"Row order: {string.Join(" ", rowOrder)}");
+        for (int row = 0; row < height; row++) {
+            Console.WriteLine($"Row {row}: constraints: {string.Join(" ", rowConstraints[row].Values)}");
+            foreach (var possibleRow in allPossibleRows[row]) {
+                Console.WriteLine(possibleRow);
+            }
+        }
+
+        Console.WriteLine($"Column order: {string.Join(" ", colOrder)}");
+        for (int col = 0; col < width; col++) {
+            Console.WriteLine($"Column {col}: constraints: {string.Join(" ", colConstraints[col].Values)}");
+            foreach (var possibleColumn in allPossibleColumns[col]) {
+                Console.WriteLine(possibleColumn);
+            }
+        }
+#endif
 
         var solutions = new List<char[][]>();
         SolveNonogramRowWise(solutions, allPossibleRows, rowOrder, colConstraints, grid, 0);
@@ -123,7 +123,8 @@ class Nonogram {
         }
     }
 
-    private static void Presolve(char[][] grid, IList<char[]>[] allPossibleRows, IList<char[]>[] allPossibleColumns) {
+    private static void PreSolve(char[][] grid, IList<char[]>[] allPossibleRows, IList<char[]>[] allPossibleColumns,
+        Constraint[] rowConstraints, Constraint[] colConstraints) {
         int fieldsSet = 0;
         // Set black fields that are in the same place for all possible rows, i.e., intersection for rows
         for (int row = 0; row < grid.Length; row++) {
@@ -134,6 +135,7 @@ class Nonogram {
                 if (grid[row][col] == BLACK) {
                     break;
                 }
+
                 foreach (var possibleRow in allPossibleRows[row]) {
                     if (possibleRow[col] != BLACK) {
                         isBlackForAll = false;
@@ -147,18 +149,7 @@ class Nonogram {
                 }
 
                 isBlackForAll = true;
-            }
-        }
 
-        // Same for columns but without overwriting already set black fields
-        for (int col = 0; col < grid[0].Length; col++) {
-            bool isBlackForAll = true;
-
-            for (int row = 0; row < grid.Length; row++) {
-                // already set it so we can skip
-                if (grid[row][col] == BLACK) {
-                    break;
-                }
                 foreach (var possibleCol in allPossibleColumns[col]) {
                     if (possibleCol[row] != BLACK) {
                         isBlackForAll = false;
@@ -175,20 +166,49 @@ class Nonogram {
             }
         }
 
+        // if a black field is touching a wall, then we can complete that block
+        for (int row = 0; row < grid.Length; row++) {
+            if (grid[row][0] == BLACK) {
+                for (int i = 0; i < rowConstraints[row].First; i++) {
+                    grid[row][i] = BLACK;
+                }
+            }
+
+            if (grid[row][grid[0].Length - 1] == BLACK) {
+                for (int i = grid[0].Length - 1; i >= grid[0].Length - rowConstraints[row].Last; i--) {
+                    grid[row][i] = BLACK;
+                }
+            }
+        }
+
+        for (int col = 0; col < grid[0].Length; col++) {
+            if (grid[0][col] == BLACK) {
+                for (int i = 0; i < colConstraints[col].First; i++) {
+                    grid[i][col] = BLACK;
+                }
+            }
+
+            if (grid[grid.Length - 1][col] == BLACK) {
+                for (int i = grid.Length - 1; i >= grid.Length - colConstraints[col].Last; i--) {
+                    grid[i][col] = BLACK;
+                }
+            }
+        }
+
         // remove all rows and columns that are not possible anymore
         int rowsRemoved = 0;
         int colsRemoved = 0;
         for (int row = 0; row < grid.Length; row++) {
             for (int col = 0; col < grid[0].Length; col++) {
                 if (grid[row][col] == BLACK) {
-                    for (int i = 0; i < allPossibleRows[row].Count; i++) {
+                    for (int i = allPossibleRows[row].Count - 1; i >= 0; i--) {
                         if (allPossibleRows[row][i][col] != BLACK) {
                             allPossibleRows[row].RemoveAt(i);
                             rowsRemoved++;
                         }
                     }
 
-                    for (int i = 0; i < allPossibleColumns[col].Count; i++) {
+                    for (int i = allPossibleColumns[col].Count - 1; i >= 0; i--) {
                         if (allPossibleColumns[col][i][row] != BLACK) {
                             allPossibleColumns[col].RemoveAt(i);
                             colsRemoved++;
@@ -197,15 +217,14 @@ class Nonogram {
                 }
             }
         }
-#if DEBUG
+
         Console.WriteLine($"Set {fieldsSet} fields");
         Console.WriteLine($"Removed {rowsRemoved} rows");
         Console.WriteLine($"Removed {colsRemoved} columns");
         PrintGrid(grid);
-#endif
         // Since we have removed rows and columns maybe we can set more fields
-        if (fieldsSet > 0) {
-            Presolve(grid, allPossibleRows, allPossibleColumns);
+        if (fieldsSet > 0 || rowsRemoved > 0 || colsRemoved > 0) {
+            PreSolve(grid, allPossibleRows, allPossibleColumns, rowConstraints, colConstraints);
         }
     }
 
@@ -234,10 +253,7 @@ class Nonogram {
 
         // we have gone through all rows and know that no column constraints are broken
         if (currentRow == grid.GetLength(0)) {
-#if DEBUG
             Console.WriteLine($"Found solution!");
-#endif
-
             // deep copy the grid, as we are going to continue to modify it
             var copyOfGrid = new char[grid.Length][];
             for (int i = 0; i < grid.Length; i++) {
@@ -540,6 +556,8 @@ class Nonogram {
         public int[] Values { get; }
         public int Sum { get; }
         public int Length { get; }
+        public int First => Values[0];
+        public int Last => Values[Values.Length - 1];
 
         public Constraint(int[] values) {
             Values = values;
