@@ -6,7 +6,7 @@ using System.Globalization;
 namespace Nonogram;
 
 class Nonogram {
-    private static readonly IEnumerator<string> lines = File.ReadLines("samples/nonogramElephant.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("samples/nonogramSwordZero.in").GetEnumerator();
 
     private const char WHITE = '.';
     private const char GRAY = '?';
@@ -35,12 +35,30 @@ class Nonogram {
         var colConstraints = new Constraint[width];
         Next(); // blank line
         for (int i = 0; i < height; i++) {
-            rowConstraints[i] = new Constraint(Next().Split(' ').Select(int.Parse).ToArray());
+            var line = Next();
+            // empty line in this case means 0
+            if (line.Length == 0) {
+                var zero = new int[1];
+                zero[0] = 0;
+                rowConstraints[i] = new Constraint(zero);
+            }
+            else {
+                rowConstraints[i] = new Constraint(line.Split(' ').Select(int.Parse).ToArray());
+            }
         }
 
         Next(); // blank line
         for (int i = 0; i < width; i++) {
-            colConstraints[i] = new Constraint(Next().Split(' ').Select(int.Parse).ToArray());
+            var line = Next();
+            // empty line in this case means 0
+            if (line.Length == 0) {
+                var zero = new int[1];
+                zero[0] = 0;
+                colConstraints[i] = new Constraint(zero);
+            }
+            else {
+                colConstraints[i] = new Constraint(line.Split(' ').Select(int.Parse).ToArray());
+            }
         }
 
         //TestBreaksColumnConstraint();
@@ -305,6 +323,12 @@ class Nonogram {
         }
 
         List<char[]> possibleRows = new List<char[]>();
+        
+        // quick and hacky way to handle 0 constraints
+        if(constraint.Sum == 0) {
+            possibleRows.Add(row);
+            return possibleRows;
+        }
 
         GeneratePossibleRowsHelper(possibleRows, row, constraint, 0, 0);
 
@@ -365,6 +389,12 @@ class Nonogram {
         }
 
         List<char[]> possibleColumns = new List<char[]>();
+        
+        // quick and hacky way to handle 0 constraints
+        if(constraint.Sum == 0) {
+            possibleColumns.Add(column);
+            return possibleColumns;
+        }
 
         GeneratePossibleColumnsHelper(possibleColumns, column, constraint, 0, 0);
 
