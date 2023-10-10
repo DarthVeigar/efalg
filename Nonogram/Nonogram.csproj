@@ -20,9 +20,6 @@
       <None Update="samples\nonogramOriginal.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="samples\nonogramOriginial.out">
-        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-      </None>
       <None Update="samples\nonogramSword.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
@@ -42,6 +39,12 @@
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
       <None Update="samples\nonogramBugZero.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="samples\nonogramSquirrel.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="samples\nonogramSledge.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
     </ItemGroup>
