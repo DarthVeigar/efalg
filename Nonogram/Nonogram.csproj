@@ -32,7 +32,7 @@
       <None Update="samples\nonogramElephant.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="samples\nonogramBig.in">
+      <None Update="samples\nonogramWildWest.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
       <None Update="samples\nonogramSwordZero.in">
@@ -45,6 +45,18 @@
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
       <None Update="samples\nonogramSledge.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="samples\nonogramMultiple.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="samples\nonogramNoSol.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="samples\nonogramThing.in">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="samples\nonogramElephantBig.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
     </ItemGroup>
