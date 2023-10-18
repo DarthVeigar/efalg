@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nonogram", "Nonogram\Nonogr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mosaic", "Mosaic\Mosaic.csproj", "{752D3D3A-BA5A-448B-84C2-79AE874FE20F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sweep", "Sweep\Sweep.csproj", "{D65B3F34-694D-4179-B2EB-9041712594FF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{752D3D3A-BA5A-448B-84C2-79AE874FE20F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{752D3D3A-BA5A-448B-84C2-79AE874FE20F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{752D3D3A-BA5A-448B-84C2-79AE874FE20F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D65B3F34-694D-4179-B2EB-9041712594FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D65B3F34-694D-4179-B2EB-9041712594FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D65B3F34-694D-4179-B2EB-9041712594FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D65B3F34-694D-4179-B2EB-9041712594FF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

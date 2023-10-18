@@ -36,6 +36,8 @@ class Mosaic {
         }
 #endif
 
+        // TODO generate these as we go => less space
+        // dimensions can be done smarter just try all divisions and see if multplies to area
         var mosaicFields = GetMosaicFields(area);
 #if DEBUG
         foreach (var mosaicField in mosaicFields) {
@@ -52,6 +54,7 @@ class Mosaic {
 
     static int GetUniqueMosaics(List<MosaicField> mosaicFields, List<Tile> tiles) {
         // if we only have 1x1 tiles, we can only have 2 unique mosaics per field
+        // TODO this doesn't belong here
         if (tiles.All(tile => tile.Height == 1)) {
 #if DEBUG
             Console.WriteLine("Only 1x1 tiles");
@@ -67,6 +70,7 @@ class Mosaic {
             /* Some pre-checks to speed up the algorithm */
 
             // if the field is smaller than the smallest tile, skip it
+            // TODO this is slow just do it once and pass it if rly wanna do this
             if (mosaicField.Height < tiles.Min(tile => tile.Height) ||
                 mosaicField.Width < tiles.Min(tile => tile.Width)) {
 # if DEBUG
@@ -76,6 +80,7 @@ class Mosaic {
             }
 
             // if the field is 1xZ and we have a tile of size 1x1, we know there are only 2 unique mosaics (1xZ and Zx1)
+            // TODO this is slow
             if (mosaicField.Height == 1 && tiles.Any(tile => tile.Height == 1)) {
 # if DEBUG
                 Console.WriteLine("Field has height 1 and we have a 1x1 tile => 2 unique mosaics");
