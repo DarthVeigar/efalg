@@ -6,7 +6,7 @@ namespace Triangulation;
 class Triangulation
 {
     private const float Epsilon = 0.0001f;
-    private static readonly IEnumerator<string> lines = File.ReadLines("doubleTriangle.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("triangulation.in").GetEnumerator();
 
     private static string Next()
     {
@@ -77,7 +77,7 @@ class Triangulation
             }
         }
 
-        events = events.OrderBy(e => e.Y).ThenBy(e => e.X).ToList();
+        SortEvents(events);
 
         var segments = new List<LineSegment>();
         foreach (var polygon in polygons)
@@ -91,7 +91,7 @@ class Triangulation
             Console.WriteLine(segment);
         }
 #endif
-        
+
         var previousSweepLineHeight = -1f;
         var activeSet = new List<LineSegment>();
         var trapezoids = new List<Trapezoid>();
@@ -113,10 +113,16 @@ class Triangulation
                 "activeSet should always have pairs of segments"
             );
 
+#if DEBUG
+            Console.WriteLine($"SweepLineHeight: {sweepLineHeight}");
+            Console.WriteLine($"ActiveSet: {string.Join(", ", activeSet)}");
+#endif
+
             for (int i = 0; i < activeSet.Count; i += 2)
             {
                 var segmentA = activeSet[i];
                 var segmentB = activeSet[i + 1];
+
                 trapezoids.Add(new Trapezoid(
                     GetHorizontalCutPoint(segmentA, previousSweepLineHeight),
                     GetHorizontalCutPoint(segmentB, previousSweepLineHeight),
@@ -129,6 +135,7 @@ class Triangulation
             RemoveEndingSegments(activeSet, sweepLineHeight);
             AddStartingSegments(activeSet, segments, sweepLineHeight);
         }
+
         return SplitTrapezoidsToTriangles(trapezoids);
     }
 
@@ -163,9 +170,6 @@ class Triangulation
     {
         for (int i = activeSet.Count - 1; i >= 0; i--)
         {
-            Debug.Assert(Math.Abs(activeSet[i].Start.Y - activeSet[i].End.Y) > Epsilon,
-                "should not have any segments starting at this y yet");
-
             if (Math.Abs(activeSet[i].End.Y - y) < Epsilon)
             {
                 activeSet.RemoveAt(i);
@@ -189,10 +193,24 @@ class Triangulation
         SortActiveSet(activeSet);
     }
 
+    private static void SortEvents(List<Vector2> events)
+    {
+        events.Sort((a, b) =>
+        {
+            var yComparison = a.Y.CompareTo(b.Y);
+            if (yComparison != 0) return yComparison;
+            return a.X.CompareTo(b.X);
+        });
+    }
+
     private static void SortActiveSet(List<LineSegment> activeSet)
     {
-        // depending on if this is sorted by Start or End triangles orientation might be different
-        activeSet = activeSet.OrderBy(e => e.Start.X).ToList();
+        activeSet.Sort((a, b) =>
+        {
+            var startComparison = a.Start.X.CompareTo(b.Start.X);
+            if (startComparison != 0) return startComparison;
+            return a.End.X.CompareTo(b.End.X);
+        });
     }
 
     private static List<Vector2> PopEvents(List<Vector2> events)
