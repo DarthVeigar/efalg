@@ -4,7 +4,7 @@ using System.Numerics;
 class Triangulation
 {
     private const float EPSILON = 0.0001f;
-    private static readonly IEnumerator<string> lines = File.ReadLines("triangle.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("rectangle.in").GetEnumerator();
 
     private static string Next()
     {
@@ -17,7 +17,7 @@ class Triangulation
         var numOfPolygons = int.Parse(Next());
 
         var polygons = new List<Polygon>();
-
+                 
         for (int i = 0; i < numOfPolygons; i++)
         {
             var polygon = new Polygon();
@@ -106,6 +106,10 @@ class Triangulation
                 currentEvents.OrderBy(e => e.X).SequenceEqual(currentEvents),
                 "make sure currentEvents are sorted by X axis"
             );
+            Debug.Assert(
+                activeSet.Count % 2 == 0,
+                "activeSet should always have pairs of segments"
+            );
 
             // first sweep line
             if (previousEvents.Count == 0)
@@ -119,9 +123,8 @@ class Triangulation
             }
             else
             {
-                // TODO Draw Trapez for each pair of points in active Set, i.e. store them in a list.
+                // TODO what if triangle is next to a rectangle?
                 // im skipping creating a trapez for now and just outputting the triangles
-
                 // if there is only one previous event, then we can only output one triangle
                 if (previousEvents.Count == 1)
                 {
@@ -138,9 +141,20 @@ class Triangulation
                 }
                 else
                 {
-                    // TODO handle more complex cases
+                    // for each pair of points in previousEvents, output a triangle
+                    for (int i = 0; i < activeSet.Count; i += 2)
+                    {
+                        var pointA = previousEvents[i];
+                        var pointB = previousEvents[i + 1];
+                        var segmentA = activeSet[i];
+                        var segmentB = activeSet[i+1];
+                        // TODO want to create these triangles in clockwise order?
+                        triangles.Add(new Triangle(pointA, GetHorizontalCutPoint(segmentB, sweepLineHeight),
+                            GetHorizontalCutPoint(segmentA, sweepLineHeight)));
+                        triangles.Add(new Triangle(pointB, GetHorizontalCutPoint(segmentB, sweepLineHeight),
+                            GetHorizontalCutPoint(segmentA, sweepLineHeight)));
+                    }
                 }
-
 
                 foreach (var currentEvent in currentEvents)
                 {
