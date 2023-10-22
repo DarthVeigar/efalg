@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 
 namespace Triangulation;
@@ -16,8 +17,10 @@ class Triangulation
 
     static void Main()
     {
+        Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+        using var outp = new StreamWriter("triangulation.out");
+        
         var numOfPolygons = int.Parse(Next());
-
         var polygons = new List<Polygon>();
 
         for (int i = 0; i < numOfPolygons; i++)
@@ -51,6 +54,12 @@ class Triangulation
 #endif
 
         var triangles = Triangulate(polygons);
+        
+        outp.WriteLine(triangles.Count);
+        foreach (var triangle in triangles)
+        {
+            outp.WriteLine(triangle);
+        }
 
 #if DEBUG
         Console.WriteLine($"{triangles.Count}");
