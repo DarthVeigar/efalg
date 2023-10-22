@@ -53,6 +53,7 @@ class Triangulation
         var triangles = Triangulate(polygons);
 
 #if DEBUG
+        Console.WriteLine($"{triangles.Count}");
         foreach (var triangle in triangles)
         {
             Console.WriteLine(triangle);
@@ -63,10 +64,10 @@ class Triangulation
     private static List<Triangle> Triangulate(List<Polygon> polygons)
     {
         // DataStructure Requirements:
-        // - Active Set of Edges, need to quickly insert in a sorted order
+        // - Active Set of Edges, need to quickly insert in a sorted order by x axis first start then end
         // - For a given Event quickly get the edges associated with it in outgoing and incoming
-        // Smells like an adjacency list
-        // - Events need to be sorted by Y axis once and then just read in
+        
+        // - Events need to be sorted by Y axis and then X axis once and then just read in
 
         var events = new List<Vector2>();
         foreach (var polygon in polygons)
@@ -145,9 +146,15 @@ class Triangulation
 
         foreach (var trapezoid in trapezoids)
         {
+            // trapezoid is a triangle
             if (trapezoid.TopLeft == trapezoid.TopRight)
             {
                 triangles.Add(new Triangle(trapezoid.TopLeft, trapezoid.BottomRight, trapezoid.BottomLeft));
+            }
+            // trapezoid is a upside down triangle
+            else if (trapezoid.BottomLeft == trapezoid.BottomRight)
+            {
+                triangles.Add(new Triangle(trapezoid.TopLeft, trapezoid.TopRight, trapezoid.BottomLeft));
             }
             else
             {
@@ -299,7 +306,7 @@ class Triangulation
 
         public override string ToString()
         {
-            return $"T[{A}->{B}->{C}]";
+            return $"{A.X},{A.Y} {B.X},{B.Y} {C.X},{C.Y}";
         }
     }
 }
