@@ -61,7 +61,7 @@ class Triangulation {
             Console.WriteLine(triangle);
         }
 
-        // Add a little padding to the image
+        // Add a little padding to the image because otherwise don't see far right lines
         ExportImage(triangles,
             triangles.Max(triangle => triangle.MaxX()) + 1,
             triangles.Max(triangle => triangle.MaxY() + 1)
@@ -70,8 +70,9 @@ class Triangulation {
     }
 
     private static List<Triangle> Triangulate(List<Polygon> polygons) {
-        // Events need to be sorted by Y axis and then X axis once to be safe and then just read in fast
-        // -> Array: popping is O(1) and sorting is O(n log n) if remember current reading position
+        // Events need to be sorted by Y axis and then X axis to be safe and then just read in fast
+        // -> Array: popping is O(n) because of shift and sorting is O(n log n) if remember current reading position
+        // -> Queue/LinkedList: popping is O(1) but sorting is O(n log n), BETTER!
         var events = new List<Vector2>();
         foreach (var polygon in polygons) {
             foreach (var point in polygon.Points) {
@@ -80,10 +81,11 @@ class Triangulation {
         }
 
         events.Sort(new Vector2Comparer());
-        
+
         // Want to quickly get all segments that have a given Y axis
-        // Can do the same as with events but we need to sort by Y axis maybe binary search performs for insertion
-        // position into the active set if we also sort by X axis
+        // Can do the same as with events but we need to sort by Y axis maybe insertion can be faster if then
+        // also sorted by X axis if Y axis are equal
+        // -> HashMap where key is Y axis, lose additional order in X axis, but maybe faster? Don't need to sort
         var segments = new List<LineSegment>();
         foreach (var polygon in polygons) {
             segments.AddRange(polygon.Segments);
@@ -96,7 +98,10 @@ class Triangulation {
 #endif
 
         var previousSweepLineHeight = -1f;
-        // Active Set of Edges, need to quickly insert and remove edges while keeping the order
+        // Active Set of Edges, need to quickly insert, and remove edges while keeping the order
+        // but also need to read in pairs in order
+        // -> Self balancing binary tree but reading is O(log n) and insertion/removal is O(log n)
+        // -> Array times?
         var activeSet = new List<LineSegment>();
         var trapezoids = new List<Trapezoid>();
 
@@ -263,7 +268,7 @@ class Triangulation {
             return a.End.X.CompareTo(b.End.X);
         }
     }
-    
+
     // I think just sorting by y axis is enough since we anyways pop all events with the same y axis
     // but just to be safe we sort by x axis as well if y axis are equal
     private class Vector2Comparer : IComparer<Vector2> {
