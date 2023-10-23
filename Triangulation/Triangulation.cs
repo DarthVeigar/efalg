@@ -21,6 +21,7 @@ class Triangulation {
         var numOfPolygons = int.Parse(Next());
         var polygons = new List<Polygon>();
 
+        // TODO could straight away generate events and segments here
         for (int i = 0; i < numOfPolygons; i++) {
             var polygon = new Polygon();
             var tokens = Next().Split(' ');
@@ -69,12 +70,8 @@ class Triangulation {
     }
 
     private static List<Triangle> Triangulate(List<Polygon> polygons) {
-        // DataStructure Requirements:
-        // - Active Set of Edges, need to quickly insert in a sorted order by x axis first start then end
-        // - For a given Event quickly get the edges associated with it in outgoing and incoming
-
-        // - Events need to be sorted by Y axis and then X axis once and then just read in
-
+        // Events need to be sorted by Y axis and then X axis once to be safe and then just read in fast
+        // -> Array: popping is O(1) and sorting is O(n log n) if remember current reading position
         var events = new List<Vector2>();
         foreach (var polygon in polygons) {
             foreach (var point in polygon.Points) {
@@ -82,8 +79,11 @@ class Triangulation {
             }
         }
 
-        SortEvents(events);
-
+        events.Sort(new Vector2Comparer());
+        
+        // Want to quickly get all segments that have a given Y axis
+        // Can do the same as with events but we need to sort by Y axis maybe binary search performs for insertion
+        // position into the active set if we also sort by X axis
         var segments = new List<LineSegment>();
         foreach (var polygon in polygons) {
             segments.AddRange(polygon.Segments);
@@ -96,6 +96,7 @@ class Triangulation {
 #endif
 
         var previousSweepLineHeight = -1f;
+        // Active Set of Edges, need to quickly insert and remove edges while keeping the order
         var activeSet = new List<LineSegment>();
         var trapezoids = new List<Trapezoid>();
 
@@ -137,6 +138,7 @@ class Triangulation {
             AddStartingSegments(activeSet, segments, sweepLineHeight);
         }
 
+        // doing this at the end rather on each loop is maybe kinder to branch prediction
         return SplitTrapezoidsToTriangles(trapezoids);
     }
 
@@ -174,9 +176,8 @@ class Triangulation {
             }
         }
 
-        SortActiveSet(activeSet);
+        activeSet.Sort(new LineSegmentComparer());
     }
-
 
     private static void AddStartingSegments(List<LineSegment> activeSet, List<LineSegment> segments, float y) {
         foreach (var segment in segments) {
@@ -185,23 +186,7 @@ class Triangulation {
             }
         }
 
-        SortActiveSet(activeSet);
-    }
-
-    private static void SortEvents(List<Vector2> events) {
-        events.Sort((a, b) => {
-            var yComparison = a.Y.CompareTo(b.Y);
-            if (yComparison != 0) return yComparison;
-            return a.X.CompareTo(b.X);
-        });
-    }
-
-    private static void SortActiveSet(List<LineSegment> activeSet) {
-        activeSet.Sort((a, b) => {
-            var startComparison = a.Start.X.CompareTo(b.Start.X);
-            if (startComparison != 0) return startComparison;
-            return a.End.X.CompareTo(b.End.X);
-        });
+        activeSet.Sort(new LineSegmentComparer());
     }
 
     private static List<Vector2> PopEvents(List<Vector2> events) {
@@ -218,7 +203,7 @@ class Triangulation {
 
         return result;
     }
-    
+
     static void ExportImage(List<Triangle> triangles, int width, int height) {
         Console.WriteLine($"Exporting image {width}x{height}");
         var bitmap = new SKBitmap(width, height);
@@ -239,7 +224,7 @@ class Triangulation {
         var fs = new SKFileWStream("triangulation.png");
         bitmap.Encode(fs, SKEncodedImageFormat.Png, 100);
     }
-    
+
     private class Polygon {
         public List<Vector2> Points { get; } = new List<Vector2>();
         public List<LineSegment> Segments { get; } = new List<LineSegment>();
@@ -267,6 +252,25 @@ class Triangulation {
 
         public override string ToString() {
             return $"Seg[{Start}->{End}]";
+        }
+    }
+
+    // A triangle has the same start x so we in that case also sort by end x
+    private class LineSegmentComparer : IComparer<LineSegment> {
+        public int Compare(LineSegment a, LineSegment b) {
+            var startComparison = a.Start.X.CompareTo(b.Start.X);
+            if (startComparison != 0) return startComparison;
+            return a.End.X.CompareTo(b.End.X);
+        }
+    }
+    
+    // I think just sorting by y axis is enough since we anyways pop all events with the same y axis
+    // but just to be safe we sort by x axis as well if y axis are equal
+    private class Vector2Comparer : IComparer<Vector2> {
+        public int Compare(Vector2 a, Vector2 b) {
+            var yComparison = a.Y.CompareTo(b.Y);
+            if (yComparison != 0) return yComparison;
+            return a.X.CompareTo(b.X);
         }
     }
 
