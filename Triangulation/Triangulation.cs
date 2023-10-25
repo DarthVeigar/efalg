@@ -7,7 +7,7 @@ namespace Triangulation;
 
 class Triangulation {
     private const float Epsilon = 0.0001f;
-    private static readonly IEnumerator<string> lines = File.ReadLines("triangulation.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("triangleInRectangle.in").GetEnumerator();
 
     private static string Next() {
         if (!lines.MoveNext()) throw new Exception();
@@ -18,37 +18,51 @@ class Triangulation {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
         using var outp = new StreamWriter("triangulation.out");
 
+        Stopwatch stopwatch = Stopwatch.StartNew();
         var numOfPolygons = int.Parse(Next());
-        var polygons = new List<Polygon>();
+        // Events need to be sorted by Y axis and then X axis to be safe and then just read in fast
+        // -> Array: popping is O(n) because of shift and sorting is O(n log n) if remember current reading position
+        // -> Queue/LinkedList: popping is O(1) but sorting is O(n log n), BETTER!
+        var events = new List<Vector2>();
+        // Want to quickly get all segments that have a given Y axis
+        // Can do the same as with events but we need to sort by Y axis maybe insertion can be faster if then
+        // also sorted by X axis if Y axis are equal
+        // -> HashMap where key is Y axis, lose additional order in X axis, but maybe faster? Don't need to sort
+        var segments = new List<LineSegment>();
 
-        // TODO could straight away generate events and segments here
         for (int i = 0; i < numOfPolygons; i++) {
-            var polygon = new Polygon();
             var tokens = Next().Split(' ');
             var numOfPoints = int.Parse(tokens[0]);
+            Vector2? firstPoint = null;
+            Vector2? previousPoint = null;
             for (int j = 0; j < numOfPoints; j++) {
                 var coords = tokens[j + 1].Split(',');
-                polygon.Points.Add(new Vector2(float.Parse(coords[0]), float.Parse(coords[1])));
+                var point = new Vector2(float.Parse(coords[0]), float.Parse(coords[1]));
+                events.Add(point);
+                if (firstPoint == null) firstPoint = point;
+                if (previousPoint != null) {
+                    // ignore horizontal lines
+                    if (Math.Abs(point.Y - previousPoint.Value.Y) > Epsilon) {
+                        segments.Add(new LineSegment(previousPoint.Value, point));
+                    }
+                }
+
+                previousPoint = point;
             }
 
-            polygons.Add(polygon);
-
-            for (int j = 0; j < numOfPoints; j++) {
-                var start = polygon.Points[j];
-                var end = polygon.Points[(j + 1) % numOfPoints];
+            // close the polygon
+            if (firstPoint != null && previousPoint != null) {
                 // ignore horizontal lines
-                if (Math.Abs(start.Y - end.Y) < Epsilon) continue;
-                polygon.Segments.Add(new LineSegment(start, end));
+                if (Math.Abs(firstPoint.Value.Y - previousPoint.Value.Y) > Epsilon) {
+                    segments.Add(new LineSegment(previousPoint.Value, firstPoint.Value));
+                }
             }
         }
 
-#if DEBUG
-        foreach (var polygon in polygons) {
-            Console.WriteLine(polygon);
-        }
-#endif
+        var triangles = Triangulate(events, segments);
 
-        var triangles = Triangulate(polygons);
+        stopwatch.Stop();
+        Console.WriteLine($"Time: {stopwatch.ElapsedMilliseconds}ms");
 
         outp.WriteLine(triangles.Count);
         foreach (var triangle in triangles) {
@@ -56,11 +70,6 @@ class Triangulation {
         }
 
 #if DEBUG
-        Console.WriteLine($"{triangles.Count}");
-        foreach (var triangle in triangles) {
-            Console.WriteLine(triangle);
-        }
-
         // Add a little padding to the image because otherwise don't see far right lines
         ExportImage(triangles,
             triangles.Max(triangle => triangle.MaxX()) + 1,
@@ -69,34 +78,39 @@ class Triangulation {
 #endif
     }
 
-    private static List<Triangle> Triangulate(List<Polygon> polygons) {
-        // Events need to be sorted by Y axis and then X axis to be safe and then just read in fast
-        // -> Array: popping is O(n) because of shift and sorting is O(n log n) if remember current reading position
-        // -> Queue/LinkedList: popping is O(1) but sorting is O(n log n), BETTER!
-        var events = new List<Vector2>();
-        foreach (var polygon in polygons) {
-            foreach (var point in polygon.Points) {
-                events.Add(point);
-            }
-        }
+    private static List<Triangle> Triangulate(List<Vector2> events, List<LineSegment> segments) {
+        // I think just sorting by y axis is enough since we anyways pop all events with the same y axis
+        // but just to be safe we sort by x axis as well if y axis are equal
+        events.Sort((a, b) => {
+            var yComparison = a.Y.CompareTo(b.Y);
+            if (yComparison != 0) return yComparison;
+            return a.X.CompareTo(b.X);
+        });
+        // O(n)
+        var eventsQueue = new Queue<Vector2>(events);
 
-        events.Sort(new Vector2Comparer());
-
-        // Want to quickly get all segments that have a given Y axis
-        // Can do the same as with events but we need to sort by Y axis maybe insertion can be faster if then
-        // also sorted by X axis if Y axis are equal
-        // -> HashMap where key is Y axis, lose additional order in X axis, but maybe faster? Don't need to sort
-        var segments = new List<LineSegment>();
-        foreach (var polygon in polygons) {
-            segments.AddRange(polygon.Segments);
+#if DEBUG
+        foreach (var e in events) {
+            Console.WriteLine(e);
         }
+#endif
+
+        // the hope is that insertion is faster when inserting due to locality
+        segments.Sort((a, b) => {
+            var yComparison = a.Start.Y.CompareTo(b.Start.Y);
+            if (yComparison != 0) return yComparison;
+            var xStartComparison = a.Start.X.CompareTo(b.Start.X);
+            if (xStartComparison != 0) return xStartComparison;
+            return a.End.X.CompareTo(b.End.X);
+        });
+        var segmentsQueue = new Queue<LineSegment>(segments);
 
 #if DEBUG
         foreach (var segment in segments) {
             Console.WriteLine(segment);
         }
 #endif
-
+        
         var previousSweepLineHeight = -1f;
         // Active Set of Edges, need to quickly insert, and remove edges while keeping the order
         // but also need to read in pairs in order
@@ -105,9 +119,13 @@ class Triangulation {
         var activeSet = new List<LineSegment>();
         var trapezoids = new List<Trapezoid>();
 
-        while (events.Count > 0) {
-            var currentEvents = PopEvents(events);
+        while (eventsQueue.Count > 0) {
+            var currentEvents = PopEvents(eventsQueue);
             var sweepLineHeight = currentEvents[0].Y;
+#if DEBUG
+            Console.WriteLine($"SweepLineHeight: {sweepLineHeight}");
+            Console.WriteLine($"ActiveSet: {string.Join(", ", activeSet)}");
+#endif
             Debug.Assert(
                 currentEvents.All(e => Math.Abs(e.Y - sweepLineHeight) < Epsilon),
                 "make sure all events have the same Y axis"
@@ -118,13 +136,8 @@ class Triangulation {
             );
             Debug.Assert(
                 activeSet.Count % 2 == 0,
-                "activeSet should always have pairs of segments"
+                $"activeSet should always have pairs of segments was {activeSet.Count}"
             );
-
-#if DEBUG
-            Console.WriteLine($"SweepLineHeight: {sweepLineHeight}");
-            Console.WriteLine($"ActiveSet: {string.Join(", ", activeSet)}");
-#endif
 
             for (int i = 0; i < activeSet.Count; i += 2) {
                 var segmentA = activeSet[i];
@@ -140,7 +153,7 @@ class Triangulation {
 
             previousSweepLineHeight = sweepLineHeight;
             RemoveEndingSegments(activeSet, sweepLineHeight);
-            AddStartingSegments(activeSet, segments, sweepLineHeight);
+            AddStartingSegments(activeSet, segmentsQueue, sweepLineHeight);
         }
 
         // doing this at the end rather on each loop is maybe kinder to branch prediction
@@ -184,26 +197,25 @@ class Triangulation {
         activeSet.Sort(new LineSegmentComparer());
     }
 
-    private static void AddStartingSegments(List<LineSegment> activeSet, List<LineSegment> segments, float y) {
-        foreach (var segment in segments) {
-            if (Math.Abs(segment.Start.Y - y) < Epsilon) {
-                activeSet.Add(segment);
-            }
+    private static void AddStartingSegments(List<LineSegment> activeSet, Queue<LineSegment> segments, float y) {
+        Debug.Assert(segments.ToList().OrderBy(segment => segment.Start.Y).SequenceEqual(segments.ToList()),
+            "make sure segments are first sorted by Y axis"
+        );
+        while (segments.Count > 0 && Math.Abs(segments.Peek().Start.Y - y) < Epsilon) {
+            activeSet.Add(segments.Dequeue());
         }
 
         activeSet.Sort(new LineSegmentComparer());
     }
 
-    private static List<Vector2> PopEvents(List<Vector2> events) {
+    private static List<Vector2> PopEvents(Queue<Vector2> events) {
         // returns all events with the same Y axis 
         var result = new List<Vector2>();
-        var head = events[0];
-        events.RemoveAt(0);
+        var head = events.Dequeue();
         result.Add(head);
 
-        while (events.Count > 0 && Math.Abs(events[0].Y - head.Y) < Epsilon) {
-            result.Add(events[0]);
-            events.RemoveAt(0);
+        while (events.Count > 0 && Math.Abs(events.Peek().Y - head.Y) < Epsilon) {
+            result.Add(events.Dequeue());
         }
 
         return result;
@@ -228,15 +240,6 @@ class Triangulation {
 
         var fs = new SKFileWStream("triangulation.png");
         bitmap.Encode(fs, SKEncodedImageFormat.Png, 100);
-    }
-
-    private class Polygon {
-        public List<Vector2> Points { get; } = new List<Vector2>();
-        public List<LineSegment> Segments { get; } = new List<LineSegment>();
-
-        public override string ToString() {
-            return string.Join("->", Points);
-        }
     }
 
     private class LineSegment {
@@ -266,16 +269,6 @@ class Triangulation {
             var startComparison = a.Start.X.CompareTo(b.Start.X);
             if (startComparison != 0) return startComparison;
             return a.End.X.CompareTo(b.End.X);
-        }
-    }
-
-    // I think just sorting by y axis is enough since we anyways pop all events with the same y axis
-    // but just to be safe we sort by x axis as well if y axis are equal
-    private class Vector2Comparer : IComparer<Vector2> {
-        public int Compare(Vector2 a, Vector2 b) {
-            var yComparison = a.Y.CompareTo(b.Y);
-            if (yComparison != 0) return yComparison;
-            return a.X.CompareTo(b.X);
         }
     }
 
