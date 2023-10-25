@@ -7,7 +7,7 @@ namespace Triangulation;
 
 class Triangulation {
     private const float Epsilon = 0.0001f;
-    private static readonly IEnumerator<string> lines = File.ReadLines("triangleInRectangle.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("hard.in").GetEnumerator();
 
     private static string Next() {
         if (!lines.MoveNext()) throw new Exception();
@@ -19,15 +19,9 @@ class Triangulation {
         using var outp = new StreamWriter("triangulation.out");
 
         Stopwatch stopwatch = Stopwatch.StartNew();
+        
         var numOfPolygons = int.Parse(Next());
-        // Events need to be sorted by Y axis and then X axis to be safe and then just read in fast
-        // -> Array: popping is O(n) because of shift and sorting is O(n log n) if remember current reading position
-        // -> Queue/LinkedList: popping is O(1) but sorting is O(n log n), BETTER!
         var events = new List<Vector2>();
-        // Want to quickly get all segments that have a given Y axis
-        // Can do the same as with events but we need to sort by Y axis maybe insertion can be faster if then
-        // also sorted by X axis if Y axis are equal
-        // -> HashMap where key is Y axis, lose additional order in X axis, but maybe faster? Don't need to sort
         var segments = new List<LineSegment>();
 
         for (int i = 0; i < numOfPolygons; i++) {
@@ -86,7 +80,9 @@ class Triangulation {
             if (yComparison != 0) return yComparison;
             return a.X.CompareTo(b.X);
         });
-        // O(n)
+        // Events need to be sorted by Y axis and then X axis to be safe and then just read in fast
+        // // -> Array: popping is O(n) because of shift and sorting is O(n log n) if remember current reading position
+        // // -> Queue/LinkedList: popping is O(1) but sorting is O(n log n), BETTER!
         var eventsQueue = new Queue<Vector2>(events);
 
 #if DEBUG
@@ -103,6 +99,10 @@ class Triangulation {
             if (xStartComparison != 0) return xStartComparison;
             return a.End.X.CompareTo(b.End.X);
         });
+        // Want to quickly get all segments that have a given Y axis
+        // Can do the same as with events but we need to sort by Y axis maybe insertion can be faster if then
+        // also sorted by X axis if Y axis are equal
+        // -> HashMap where key is Y axis, lose additional order in X axis, but maybe faster? Don't need to sort
         var segmentsQueue = new Queue<LineSegment>(segments);
 
 #if DEBUG
@@ -110,13 +110,12 @@ class Triangulation {
             Console.WriteLine(segment);
         }
 #endif
-        
+
         var previousSweepLineHeight = -1f;
         // Active Set of Edges, need to quickly insert, and remove edges while keeping the order
         // but also need to read in pairs in order
-        // -> Self balancing binary tree but reading is O(log n) and insertion/removal is O(log n)
-        // -> Array times?
-        var activeSet = new List<LineSegment>();
+        // -> Self balancing binary tree but probably only worth it if we have a lot of edges
+        var activeSet = new SortedSet<LineSegment>(new LineSegmentComparer());
         var trapezoids = new List<Trapezoid>();
 
         while (eventsQueue.Count > 0) {
@@ -139,9 +138,11 @@ class Triangulation {
                 $"activeSet should always have pairs of segments was {activeSet.Count}"
             );
 
-            for (int i = 0; i < activeSet.Count; i += 2) {
-                var segmentA = activeSet[i];
-                var segmentB = activeSet[i + 1];
+            var enumerator = activeSet.GetEnumerator();
+            while (enumerator.MoveNext()) {
+                var segmentA = enumerator.Current;
+                enumerator.MoveNext();
+                var segmentB = enumerator.Current;
 
                 trapezoids.Add(new Trapezoid(
                     GetHorizontalCutPoint(segmentA, previousSweepLineHeight),
@@ -150,6 +151,8 @@ class Triangulation {
                     GetHorizontalCutPoint(segmentB, sweepLineHeight)
                 ));
             }
+
+            enumerator.Dispose(); // no idea why but IDE says so
 
             previousSweepLineHeight = sweepLineHeight;
             RemoveEndingSegments(activeSet, sweepLineHeight);
@@ -187,25 +190,18 @@ class Triangulation {
         return new Vector2(x, y);
     }
 
-    private static void RemoveEndingSegments(List<LineSegment> activeSet, float y) {
-        for (int i = activeSet.Count - 1; i >= 0; i--) {
-            if (Math.Abs(activeSet[i].End.Y - y) < Epsilon) {
-                activeSet.RemoveAt(i);
-            }
-        }
-
-        activeSet.Sort(new LineSegmentComparer());
+    private static void RemoveEndingSegments(SortedSet<LineSegment> activeSet, float y) {
+        // remove all segments that end at the current y axis
+        activeSet.RemoveWhere(segment => Math.Abs(segment.End.Y - y) < Epsilon);
     }
 
-    private static void AddStartingSegments(List<LineSegment> activeSet, Queue<LineSegment> segments, float y) {
+    private static void AddStartingSegments(SortedSet<LineSegment> activeSet, Queue<LineSegment> segments, float y) {
         Debug.Assert(segments.ToList().OrderBy(segment => segment.Start.Y).SequenceEqual(segments.ToList()),
             "make sure segments are first sorted by Y axis"
         );
         while (segments.Count > 0 && Math.Abs(segments.Peek().Start.Y - y) < Epsilon) {
             activeSet.Add(segments.Dequeue());
         }
-
-        activeSet.Sort(new LineSegmentComparer());
     }
 
     private static List<Vector2> PopEvents(Queue<Vector2> events) {
@@ -266,6 +262,7 @@ class Triangulation {
     // A triangle has the same start x so we in that case also sort by end x
     private class LineSegmentComparer : IComparer<LineSegment> {
         public int Compare(LineSegment a, LineSegment b) {
+            // A triangle has the same start x so we in that case also sort by end x
             var startComparison = a.Start.X.CompareTo(b.Start.X);
             if (startComparison != 0) return startComparison;
             return a.End.X.CompareTo(b.End.X);
