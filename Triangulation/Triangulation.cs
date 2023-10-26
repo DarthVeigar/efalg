@@ -6,8 +6,8 @@ using SkiaSharp;
 namespace Triangulation;
 
 class Triangulation {
-    private const float Epsilon = 0.0001f;
-    private static readonly IEnumerator<string> lines = File.ReadLines("hard.in").GetEnumerator();
+    private const float EPSILON = 0.0001f;
+    private static readonly IEnumerator<string> lines = File.ReadLines("triangulation.in").GetEnumerator();
 
     private static string Next() {
         if (!lines.MoveNext()) throw new Exception();
@@ -36,7 +36,7 @@ class Triangulation {
                 if (firstPoint == null) firstPoint = point;
                 if (previousPoint != null) {
                     // ignore horizontal lines
-                    if (Math.Abs(point.Y - previousPoint.Value.Y) > Epsilon) {
+                    if (Math.Abs(point.Y - previousPoint.Value.Y) > EPSILON) {
                         segments.Add(new LineSegment(previousPoint.Value, point));
                     }
                 }
@@ -47,7 +47,7 @@ class Triangulation {
             // close the polygon
             if (firstPoint != null && previousPoint != null) {
                 // ignore horizontal lines
-                if (Math.Abs(firstPoint.Value.Y - previousPoint.Value.Y) > Epsilon) {
+                if (Math.Abs(firstPoint.Value.Y - previousPoint.Value.Y) > EPSILON) {
                     segments.Add(new LineSegment(previousPoint.Value, firstPoint.Value));
                 }
             }
@@ -91,7 +91,7 @@ class Triangulation {
         }
 #endif
 
-        // the hope is that insertion is faster when inserting due to locality
+        // the hope is that insertion is faster due to locality
         segments.Sort((a, b) => {
             var yComparison = a.Start.Y.CompareTo(b.Start.Y);
             if (yComparison != 0) return yComparison;
@@ -102,7 +102,7 @@ class Triangulation {
         // Want to quickly get all segments that have a given Y axis
         // Can do the same as with events but we need to sort by Y axis maybe insertion can be faster if then
         // also sorted by X axis if Y axis are equal
-        // -> HashMap where key is Y axis, lose additional order in X axis, but maybe faster? Don't need to sort
+        // -> HashMap where key is Y axis, lose additional order in X axis, maybe faster?
         var segmentsQueue = new Queue<LineSegment>(segments);
 
 #if DEBUG
@@ -126,7 +126,7 @@ class Triangulation {
             Console.WriteLine($"ActiveSet: {string.Join(", ", activeSet)}");
 #endif
             Debug.Assert(
-                currentEvents.All(e => Math.Abs(e.Y - sweepLineHeight) < Epsilon),
+                currentEvents.All(e => Math.Abs(e.Y - sweepLineHeight) < EPSILON),
                 "make sure all events have the same Y axis"
             );
             Debug.Assert(
@@ -192,14 +192,15 @@ class Triangulation {
 
     private static void RemoveEndingSegments(SortedSet<LineSegment> activeSet, float y) {
         // remove all segments that end at the current y axis
-        activeSet.RemoveWhere(segment => Math.Abs(segment.End.Y - y) < Epsilon);
+        // walks the tree to find them and then removes them
+        activeSet.RemoveWhere(segment => Math.Abs(segment.End.Y - y) < EPSILON);
     }
 
     private static void AddStartingSegments(SortedSet<LineSegment> activeSet, Queue<LineSegment> segments, float y) {
         Debug.Assert(segments.ToList().OrderBy(segment => segment.Start.Y).SequenceEqual(segments.ToList()),
             "make sure segments are first sorted by Y axis"
         );
-        while (segments.Count > 0 && Math.Abs(segments.Peek().Start.Y - y) < Epsilon) {
+        while (segments.Count > 0 && Math.Abs(segments.Peek().Start.Y - y) < EPSILON) {
             activeSet.Add(segments.Dequeue());
         }
     }
@@ -210,7 +211,7 @@ class Triangulation {
         var head = events.Dequeue();
         result.Add(head);
 
-        while (events.Count > 0 && Math.Abs(events.Peek().Y - head.Y) < Epsilon) {
+        while (events.Count > 0 && Math.Abs(events.Peek().Y - head.Y) < EPSILON) {
             result.Add(events.Dequeue());
         }
 
