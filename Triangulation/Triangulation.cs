@@ -1,13 +1,14 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
+using System.Text;
 using SkiaSharp;
 
 namespace Triangulation;
 
 class Triangulation {
     private const float EPSILON = 0.0001f;
-    private static readonly IEnumerator<string> lines = File.ReadLines("triangulation.in").GetEnumerator();
+    private static readonly IEnumerator<string> lines = File.ReadLines("squaresInsideEachOther10000.in").GetEnumerator();
 
     private static string Next() {
         if (!lines.MoveNext()) throw new Exception();
@@ -55,13 +56,16 @@ class Triangulation {
 
         var triangles = Triangulate(events, segments);
 
+        StringBuilder buffer = new StringBuilder();
+        buffer.AppendLine(triangles.Count.ToString());
+        foreach (var triangle in triangles) {
+            buffer.AppendLine(triangle.ToString());
+        }
+        
+        outp.Write(buffer.ToString());
+        
         stopwatch.Stop();
         Console.WriteLine($"Time: {stopwatch.ElapsedMilliseconds}ms");
-
-        outp.WriteLine(triangles.Count);
-        foreach (var triangle in triangles) {
-            outp.WriteLine(triangle);
-        }
 
 #if DEBUG
         // Add a little padding to the image because otherwise don't see far right lines
@@ -69,6 +73,8 @@ class Triangulation {
             triangles.Max(triangle => triangle.MaxX()) + 1,
             triangles.Max(triangle => triangle.MaxY() + 1)
         );
+        Console.WriteLine("Exported image");
+        Console.WriteLine(buffer.ToString());
 #endif
     }
 
