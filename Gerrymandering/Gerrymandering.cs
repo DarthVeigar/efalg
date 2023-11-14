@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using System.Globalization;
 using Gurobi;
 using SkiaSharp;
 
@@ -19,61 +20,75 @@ class Gerrymandering {
     static void Main() {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
 
-        using var env = new GRBEnv();
-        using var model = new GRBModel(env);
+        var numDistricts = 10;
+        var map = ReadMap(numDistricts);
+        
+        var model = GetDistrictGerrymanderModel(map, numDistricts, true);
+        
+        model.Optimize();
 
-        // ! read input from democrats.txt and republicans.txt
-        var mapX = int.Parse(Next(blueInput));
-        var mapY = int.Parse(Next(blueInput));
-        // skip map dimensions
-        Next(redInput);
-        Next(redInput);
+        if (model.Status == GRB.Status.OPTIMAL) {
+            Console.WriteLine($"Optimal solution found by winning {model.ObjVal}/{numDistricts} districts");
 
-        var map = new Map(mapX, mapY);
+            var allVars = model.GetVars();
+            // ! parse district variables
+            var districtVars = allVars.Where(v => v.VarName.StartsWith("var_cell_")).ToArray();
+            foreach (var cellVar in districtVars) {
+                // extract x and y from var name, sketchy but works
+                var tokens = cellVar.VarName.Split('_');
+                var x = int.Parse(tokens[2]);
+                var y = int.Parse(tokens[3]);
+                var district = int.Parse(tokens[6]);
+                if (cellVar.X > 0.5) {
+                    map.Cells[y, x].District = district;
+                    map.Districts[district].Cells.Add(map.Cells[y, x]);
+                }
+            }
 
-        for (int y = 0; y < mapY; y++) {
-            for (int x = 0; x < mapX; x++) {
-                map.Cells[y, x] = new Cell(
-                    int.Parse(Next(blueInput)),
-                    int.Parse(Next(redInput)),
-                    x,
-                    y
-                );
+            for(int i = 0; i < numDistricts; i++) {
+                Console.WriteLine($"District {i} has {map.Districts[i].Size} cells, {map.Districts[i].RedVotes} red votes, {map.Districts[i].BlueVotes} blue votes, {map.Districts[i].RedMinusBlue} red minus blue, {map.Districts[i].BlueMinusRed} blue minus red");
             }
         }
-
-        // TODO district constraints
-        int numDistricts = 10;
+        
+        ExportMapImage(map, false);
+    }
+    
+    private static GRBModel GetDistrictGerrymanderModel(Map map, int numDistricts, bool inFavorOfRed) {
+        var env = new GRBEnv();
+        var model = new GRBModel(env);
 
         // numDisctrict variables for each cell so a cell can only be in one district
-        var districtVars = new GRBVar[mapY, mapX, numDistricts];
-        var cellSumVars = new GRBLinExpr[mapY, mapX];
-        for (int y = 0; y < mapY; y++) {
-            for (int x = 0; x < mapX; x++) {
+        var districtVars = new GRBVar[map.Height, map.Width, numDistricts];
+        var cellSumVars = new GRBLinExpr[map.Height, map.Width];
+        for (int y = 0; y < map.Height; y++) {
+            for (int x = 0; x < map.Width; x++) {
                 var sum = new GRBLinExpr();
                 for (int district = 0; district < numDistricts; district++) {
-                    districtVars[y, x, district] = model.AddVar(0, 1, 0, GRB.BINARY, $"var_cell_{x}_{y}_{district}");
-                    sum.Add(districtVars[y, x, district]);
+                    var districtCellVar = model.AddVar(0, 1, 0, GRB.BINARY, $"var_cell_{x}_{y}_in_district_{district}");
+                    districtVars[y, x, district] = districtCellVar;
+                    sum += districtCellVar;
                 }
 
                 cellSumVars[y, x] = sum;
             }
         }
+        
+        Debug.Assert(districtVars.Length == map.Height * map.Width * numDistricts, 
+            "correct number of variables created");
 
         // all district variables for a cell must sum to 1
-        for (int y = 0; y < mapY; y++) {
-            for (int x = 0; x < mapX; x++) {
+        for (int y = 0; y < map.Height; y++) {
+            for (int x = 0; x < map.Width; x++) {
                 model.AddConstr(cellSumVars[y, x] == 1, $"constr_cell_only_has_one_district_{x}_{y}");
             }
         }
-
-
+        
         // Same size constraints, size = numCells
         var districtSizeVars = new GRBLinExpr[numDistricts];
         for (int district = 0; district < numDistricts; district++) {
             var sum = new GRBLinExpr();
-            for (int y = 0; y < mapY; y++) {
-                for (int x = 0; x < mapX; x++) {
+            for (int y = 0; y < map.Height; y++) {
+                for (int x = 0; x < map.Width; x++) {
                     sum.Add(districtVars[y, x, district]);
                 }
             }
@@ -92,33 +107,25 @@ class Gerrymandering {
                     $"constr_district_{otherDistrict}_minus_{district}_smaller_than_{maxDistrictDiff}");
             }
         }
+        
         // TODO could have an additional objective to minimize totalvotes difference
 
-        // TODO compactness constraints, cells must be adjacent
+        // TODO compactness constraints, cells must be adjacent, but also want to avoid just pairs
 
         // TODO maximize winning districts
         var districtResults = new GRBLinExpr[numDistricts];
         for (int district = 0; district < numDistricts; district++) {
             var sum = new GRBLinExpr();
-            for (int y = 0; y < mapY; y++) {
-                for (int x = 0; x < mapX; x++) {
-                    sum.Add(districtVars[y, x, district] * map.Cells[y, x].RedMinusBlue);
+            for (int y = 0; y < map.Height; y++) {
+                for (int x = 0; x < map.Width; x++) {
+                    if (inFavorOfRed)
+                        sum += districtVars[y, x, district] * map.Cells[y, x].RedMinusBlue;
+                    else
+                        sum += districtVars[y, x, district] * map.Cells[y, x].BlueMinusRed;
                 }
             }
 
             districtResults[district] = sum;
-        }
-
-        var districtTotalVotes = new GRBLinExpr[numDistricts];
-        for (int district = 0; district < numDistricts; district++) {
-            var sum = new GRBLinExpr();
-            for (int y = 0; y < mapY; y++) {
-                for (int x = 0; x < mapX; x++) {
-                    sum.Add(districtVars[y, x, district] * map.Cells[y, x].TotalVotes);
-                }
-            }
-
-            districtTotalVotes[district] = sum;
         }
 
         // will be 1 if district is won, 0 otherwise
@@ -126,7 +133,7 @@ class Gerrymandering {
         for (int district = 0; district < numDistricts; district++) {
             // want this but in using LP prob. a big M but if possible want to avoid that
             // absolute value of districtResults should do it
-            var bigM = districtTotalVotes[district];
+            var bigM = int.MaxValue;
             var win = model.AddVar(0, 1, 0, GRB.BINARY, $"var_district_{district}_win");
             districtWins[district] = win;
             // this wants quadratic constraints but should never come to that because win is binary
@@ -136,33 +143,39 @@ class Gerrymandering {
 
         var stateResult = new GRBLinExpr();
         for (int district = 0; district < numDistricts; district++) {
-            stateResult.Add(districtWins[district]);
+            stateResult += districtWins[district];
         }
+        
+        model.AddConstr(stateResult >= numDistricts / 2 + 1, "must_win_state");
 
         model.SetObjective(stateResult, GRB.MAXIMIZE);
-
-        // TODO maximize winning districts with a minimum margin, to make it exciting
         
-        model.Optimize();
+        return model;
+    }
+    
+    private static Map ReadMap(int numDistricts) {
+        var width = int.Parse(Next(blueInput));
+        var height = int.Parse(Next(blueInput));
+        // skip map dimensions
+        Next(redInput);
+        Next(redInput);
 
-//output result
-        if (model.Status == GRB.Status.OPTIMAL) {
-            Console.WriteLine($"Optimal solution found, {stateResult.Value} districts won");
-            for (int district = 0; district < numDistricts; district++) {
-                var votingResult = districtResults[district].Value > 0 ? "won" : "lost";
-                Console.WriteLine($"District {district} {votingResult} with {districtResults[district].Value} votes");
+        var map = new Map(width, height, numDistricts);
+
+        for (int y = 0; y < map.Height; y++) {
+            for (int x = 0; x < map.Width; x++) {
+                map.Cells[y, x] = new Cell(
+                    int.Parse(Next(blueInput)),
+                    int.Parse(Next(redInput)),
+                    x,
+                    y
+                );
             }
         }
-        else if (model.Status == GRB.Status.INFEASIBLE)
-            Console.WriteLine("Model is infeasible");
-        else if (model.Status == GRB.Status.UNBOUNDED)
-            Console.WriteLine("Model is unbounded");
-        else
-            Console.WriteLine("Optimization ended with status " + model.Status);
 
-        ExportMapImage(map, false);
+        return map;
     }
-
+    
     static void ExportMapImage(Map map, bool inFavorOfRed) {
         var width = map.Width;
         var height = map.Height;
@@ -198,11 +211,32 @@ class Gerrymandering {
         public int Width { get; }
         public int Height { get; }
         public Cell[,] Cells { get; }
+        public int NumDistricts { get; }
+        public District[] Districts { get; }
 
-        public Map(int width, int height) {
+        public Map(int width, int height, int numDistricts) {
             Width = width;
             Height = height;
             Cells = new Cell[height, width];
+            NumDistricts = numDistricts;
+            Districts = new District[numDistricts];
+            for (int i = 0; i < numDistricts; i++) {
+                Districts[i] = new District();
+            }
+        }
+    }
+
+    class District {
+        public List<Cell> Cells { get; }
+        public int BlueVotes => Cells.Sum(c => c.BlueVotes);
+        public int RedVotes => Cells.Sum(c => c.RedVotes);
+        public int RedMinusBlue => RedVotes - BlueVotes;
+        public int BlueMinusRed => BlueVotes - RedVotes;
+        public int TotalVotes => RedVotes + BlueVotes;
+        public int Size => Cells.Count;
+        
+        public District() {
+            Cells = new List<Cell>();
         }
     }
 
