@@ -23,6 +23,11 @@ class Gerrymandering {
         var numDistricts = 10;
         var map = ReadMap(numDistricts);
         
+        Console.WriteLine($"Districts should have about {map.Cells.Length / numDistricts} cells each");
+        Console.WriteLine($"Number of red cells: {map.Cells.Cast<Cell>().Count(c => c.RedVotes > c.BlueVotes)}");
+        Console.WriteLine($"Number of blue cells: {map.Cells.Cast<Cell>().Count(c => c.BlueVotes > c.RedVotes)}");
+        Console.WriteLine($"Number of tied cells: {map.Cells.Cast<Cell>().Count(c => c.BlueVotes == c.RedVotes)}");
+        
         var model = GetDistrictGerrymanderModel(map, numDistricts, true);
         
         model.Optimize();
@@ -31,7 +36,18 @@ class Gerrymandering {
             Console.WriteLine($"Optimal solution found by winning {model.ObjVal}/{numDistricts} districts");
 
             var allVars = model.GetVars();
-            // ! parse district variables
+            // ! parse district wins
+            var districtWins = allVars.Where(v => v.VarName.StartsWith("var_district_")).ToArray();
+            foreach (var districtWin in districtWins) {
+                // extract x and y from var name, sketchy but works
+                var tokens = districtWin.VarName.Split('_');
+                var district = int.Parse(tokens[2]);
+                if (districtWin.X > 0.5) {
+                    Console.WriteLine($"District {district} won");
+                }
+            }
+            
+            // ! parse district cells
             var districtVars = allVars.Where(v => v.VarName.StartsWith("var_cell_")).ToArray();
             foreach (var cellVar in districtVars) {
                 // extract x and y from var name, sketchy but works
@@ -83,6 +99,7 @@ class Gerrymandering {
             }
         }
         
+        /*
         // Same size constraints, size = numCells
         var districtSizeVars = new GRBLinExpr[numDistricts];
         for (int district = 0; district < numDistricts; district++) {
@@ -107,6 +124,7 @@ class Gerrymandering {
                     $"constr_district_{otherDistrict}_minus_{district}_smaller_than_{maxDistrictDiff}");
             }
         }
+        */
         
         // TODO could have an additional objective to minimize totalvotes difference
 
@@ -132,8 +150,9 @@ class Gerrymandering {
         var districtWins = new GRBLinExpr[numDistricts];
         for (int district = 0; district < numDistricts; district++) {
             // want this but in using LP prob. a big M but if possible want to avoid that
-            // absolute value of districtResults should do it
-            var bigM = int.MaxValue;
+            // absolute value of all blue votes minus all red votes, same as sum of all blue minus red votes
+            var bigM = map.Cells.Cast<Cell>().Sum(c => Math.Abs(c.BlueMinusRed));
+            Console.WriteLine($"Big M for district {district}: {bigM}");
             var win = model.AddVar(0, 1, 0, GRB.BINARY, $"var_district_{district}_win");
             districtWins[district] = win;
             // this wants quadratic constraints but should never come to that because win is binary
@@ -146,7 +165,12 @@ class Gerrymandering {
             stateResult += districtWins[district];
         }
         
-        model.AddConstr(stateResult >= numDistricts / 2 + 1, "must_win_state");
+        model.AddConstr(stateResult >= numDistricts / 2 + 1, "have_to_win");
+        
+        // win by one district
+        //model.AddConstr(stateResult == numDistricts / 2 + 1, "win_by_one");
+        
+        // TODO win each district just barely, multiple objectives
 
         model.SetObjective(stateResult, GRB.MAXIMIZE);
         
