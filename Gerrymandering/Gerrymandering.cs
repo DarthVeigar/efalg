@@ -31,7 +31,7 @@ class Gerrymandering {
         Console.WriteLine($"Number of blue cells: {map.Cells.Count(c => c.BlueVotes > c.RedVotes)}");
         Console.WriteLine($"Number of tied cells: {map.Cells.Count(c => c.BlueVotes == c.RedVotes)}");
 
-        var model = GetDistrictGerrymanderModel(map, numDistricts, true);
+        var model = GetDistrictGerrymanderModel(map, numDistricts, false);
 
         model.Optimize();
 
@@ -79,7 +79,7 @@ class Gerrymandering {
         }
 
         // district sizes must be within X of each other
-        var maxDistrictDiff = 1; // 0 is infeasible, suspicious
+        var maxDistrictDiff = 5; // 0 is infeasible, suspicious
         for (int district = 0; district < numDistricts; district++) {
             for (int otherDistrict = district + 1; otherDistrict < numDistricts; otherDistrict++) {
                 // need to have two constraints because of the absolute value
@@ -114,8 +114,8 @@ class Gerrymandering {
 
         //!--------------Compactness Constraint----------------
         // the centroids are placed in a grid pattern, random would also be possible with some additional constraints?
-        //var centroids = GetGridCentroids(map.NumDistricts, map.Width, map.Height);
-        var centroids = GetRandomCentroids(map.NumDistricts, map.Width, map.Height);
+        var centroids = GetGridCentroids(map.NumDistricts, map.Width, map.Height);
+        //var centroids = GetRandomCentroids(map.NumDistricts, map.Width, map.Height);
         var distanceToCentroids = new GRBLinExpr[numDistricts];
         for (int district = 0; district < numDistricts; district++) {
             var sum = new GRBLinExpr();
@@ -179,27 +179,27 @@ class Gerrymandering {
         }
 
         // have to win more than half of the districts
-        //model.AddConstr(districtsWon >= numDistricts / 2 + 1, "have_to_win");
+        model.AddConstr(districtsWon >= numDistricts / 2 + 1, "have_to_win");
 
         // TODO win each district just barely, multiple objectives, make it interesting
         
         // win by one district
-        model.AddConstr(districtsWon == numDistricts / 2 + 1, "win_by_one");
+        //model.AddConstr(districtsWon == numDistricts / 2 + 1, "win_by_one");
 
-        model.SetObjective(districtsWon, GRB.MAXIMIZE);
+        //model.SetObjective(districtsWon, GRB.MAXIMIZE);
         // why cant I say minimize districtsWon and minimize districtSizeDiffSum?
         //model.SetObjectiveN(districtsWon, 0, 1, 1, 0, 0, "maximize_districts_won");
         //model.SetObjectiveN(districtSizeDiffSum, 1, 1, 1, 0, 0, "minimize_district_size_diff");
         
-        /*
+    
         var weightDistrictsWon = 5;
-        var weightDistrictSizeDiff = 0;
-        var weightDistanceToCentroid = 0;
+        var weightDistrictSizeDiff = 1;
+        var weightDistanceToCentroid = 1;
         model.SetObjective(weightDistrictsWon * (numDistricts - districtsWon) 
                            + weightDistrictSizeDiff * districtSizeDiffSum
                 + weightDistanceToCentroid * distanceToCentroidSum
             , GRB.MINIMIZE);
-            */
+       
 
         return model;
     }
@@ -384,8 +384,8 @@ class Gerrymandering {
         }
 
         // draw centroids
-        //var centroids = GetCentroids(map.NumDistricts, map.Width, map.Height);
-        var centroids = GetRandomCentroids(map.NumDistricts, map.Width, map.Height);
+        var centroids = GetGridCentroids(map.NumDistricts, map.Width, map.Height);
+        //var centroids = GetRandomCentroids(map.NumDistricts, map.Width, map.Height);
         for (int i = 0; i < centroids.Count; i++) {
             var centroid = centroids[i];
             paint.Color = SKColors.Black;
