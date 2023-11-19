@@ -17,7 +17,8 @@ class Gerrymandering {
         return inp.Current;
     }
 
-    const float Scale = 0.05f;
+    // scale the data as getting Warning: Model contains large matrix coefficients
+    const float Scaler = 0.001f; // this dose have and impact on performance
 
     static void Main() {
         Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
@@ -30,7 +31,7 @@ class Gerrymandering {
         Console.WriteLine($"Number of blue cells: {map.Cells.Count(c => c.BlueVotes > c.RedVotes)}");
         Console.WriteLine($"Number of tied cells: {map.Cells.Count(c => c.BlueVotes == c.RedVotes)}");
 
-        var model = GetDistrictGerrymanderModel(map, numDistricts, true);
+        var model = GetDistrictGerrymanderModel(map, numDistricts, false);
 
         model.Optimize();
 
@@ -49,8 +50,6 @@ class Gerrymandering {
         var env = new GRBEnv();
         var model = new GRBModel(env);
 
-        //TODO scale the data as getting Warning: Model contains large matrix coefficients
-
         var numCells = map.Cells.Count;
         var cells = map.Cells;
 
@@ -66,8 +65,6 @@ class Gerrymandering {
 
             // all district variables for a cell must sum to 1, a cell can only be in one district
             model.AddConstr(cellDistrictsSum == 1, $"constr_cell_only_has_one_district_{cells[i].X}_{cells[i].Y}");
-            //model.AddConstr(cellDistrictsSum >= 1, $"constr_cell_only_has_one_district_{x}_{y}_larger");
-            //model.AddConstr(cellDistrictsSum <= 1, $"constr_cell_only_has_one_district_{x}_{y}_smaller");
         }
 
         //!--------------Size Constraint----------------
@@ -92,27 +89,35 @@ class Gerrymandering {
                     $"constr_district_{otherDistrict}_minus_{district}_smaller_than_{maxDistrictDiff}");
             }
         }
+        
+        // TODO minimize district size difference, multiple objectives
+        
+        // TODO an objective to minimize totalVotes differences between the districts
 
         //!--------------Compactness Constraint----------------
-        /*
         // the centroids are placed in a grid pattern, random would also be possible with some additional constraints?
-        var centroids = GetCentroids(map.NumDistricts, map.Width, map.Height);
-        var distanceToCentroidVars = new GRBLinExpr[numDistricts];
+        //var centroids = GetGridCentroids(map.NumDistricts, map.Width, map.Height);
+        var centroids = GetRandomCentroids(map.NumDistricts, map.Width, map.Height);
+        var distanceToCentroids = new GRBLinExpr[numDistricts];
         for (int district = 0; district < numDistricts; district++) {
             var sum = new GRBLinExpr();
-            for (int y = 0; y < map.Height; y++) {
-                for (int x = 0; x < map.Width; x++) {
-                    sum += districtVars[y, x, district] * (Math.Abs(x - centroids[district].Item1) + Math.Abs(y - centroids[district].Item2));
-                }
+            for (int i = 0; i < numCells; i++) {
+                var cell = cells[i];
+                var centroid = centroids[district];
+                var distance = GetDistance(cell, centroid);
+                sum += cellBelongsToDistrict[i, district] * distance * Scaler;
             }
 
-            distanceToCentroidVars[district] = sum;
+            distanceToCentroids[district] = sum;
         }
-        */
+        // lower then 5 seems to make it infeasible
+        var maxDistanceToCentroid = 5;
+        for (int district = 0; district < numDistricts; district++) {
+            model.AddConstr(distanceToCentroids[district] <= maxDistanceToCentroid,
+                $"constr_distance_to_centroid_smaller_than_{maxDistanceToCentroid}");
+        }
 
-        // TODO minimize distance to centroid
-
-        // TODO an objective to minimize totalVotes differences between the districts
+        // TODO minimize distance to centroid, multiple objectives
 
         //!--------------District Vote Difference Variables (xVotes-yVotes)----------------
         var districtVotesDiff = new GRBLinExpr[numDistricts];
@@ -120,38 +125,18 @@ class Gerrymandering {
             var sum = new GRBLinExpr();
             for (int i = 0; i < numCells; i++) {
                 if (inFavorOfRed) {
-                    sum += cellBelongsToDistrict[i, district] * cells[i].RedMinusBlue;
+                    sum += cellBelongsToDistrict[i, district] * cells[i].RedMinusBlue * Scaler;
                 }
                 else {
-                    sum += cellBelongsToDistrict[i, district] * cells[i].BlueMinusRed;
+                    sum += cellBelongsToDistrict[i, district] * cells[i].BlueMinusRed * Scaler;
                 }
             }
 
             districtVotesDiff[district] = sum;
         }
 
-        var winnerVotesPerDistrict = new GRBLinExpr[numDistricts];
-        var loserVotesPerDistrict = new GRBLinExpr[numDistricts];
-        for (int district = 0; district < numDistricts; district++) {
-            var winnerVotes = new GRBLinExpr();
-            var loserVotes = new GRBLinExpr();
-            for (int i = 0; i < numCells; i++) {
-                if (inFavorOfRed) {
-                    winnerVotes += cellBelongsToDistrict[i, district] * cells[i].RedVotes;
-                    loserVotes += cellBelongsToDistrict[i, district] * cells[i].BlueVotes;
-                }
-                else {
-                    winnerVotes += cellBelongsToDistrict[i, district] * cells[i].BlueVotes;
-                    loserVotes += cellBelongsToDistrict[i, district] * cells[i].RedVotes;
-                }
-            }
-
-            winnerVotesPerDistrict[district] = winnerVotes;
-            loserVotesPerDistrict[district] = loserVotes;
-        }
-
         //!--------------District Result Variables X or Y Won----------------
-        var bigM = map.Cells.Sum(c => c.TotalVotes);
+        var bigM = map.Cells.Sum(c => c.TotalVotes) * Scaler;
         //var bigM = int.MaxValue;
         Console.WriteLine($"Big M: {bigM}");
 
@@ -160,14 +145,8 @@ class Gerrymandering {
             // will be 1 if district is won, 0 otherwise
             var win = model.AddVar(0, 1, 0, GRB.BINARY, $"var_district_{district}_win");
             districtWins[district] = win;
-            model.AddConstr(districtVotesDiff[district] >= 1 - bigM * (1 - win), $"constr_bigM1_{district}");
-            model.AddConstr(districtVotesDiff[district] <= (1 - 1)+ bigM * win, $"constr_bigM2_{district}");
-            // model.AddConstr(
-            //     winnerVotesPerDistrict[district] >= loserVotesPerDistrict[district] + 1 - bigM * (1 - win),
-            //     $"constr_bigM1_{district}");
-            // model.AddConstr(
-            //     winnerVotesPerDistrict[district] <= loserVotesPerDistrict[district] + (1 - 1) + bigM * win,
-            //     $"constr_bigM2_{district}");
+            model.AddConstr(districtVotesDiff[district] >= (1*Scaler) - bigM * (1 - win), $"constr_bigM1_{district}");
+            model.AddConstr(districtVotesDiff[district] <= ((1 - 1)*Scaler) + bigM * win, $"constr_bigM2_{district}");
         }
 
         //!--------------# Won Districts----------------
@@ -179,17 +158,17 @@ class Gerrymandering {
         // have to win more than half of the districts
         //model.AddConstr(districtsWon >= numDistricts / 2 + 1, "have_to_win");
 
-        // win by one district
-        //model.AddConstr(stateResult == numDistricts / 2 + 1, "win_by_one");
-
         // TODO win each district just barely, multiple objectives, make it interesting
+        
+        // win by one district
+        model.AddConstr(districtsWon == numDistricts / 2 + 1, "win_by_one");
 
         model.SetObjective(districtsWon, GRB.MAXIMIZE);
 
         return model;
     }
 
-    private static List<(int, int)> GetCentroids(int mapNumDistricts, int mapWidth, int mapHeight) {
+    private static List<(int, int)> GetGridCentroids(int mapNumDistricts, int mapWidth, int mapHeight) {
         var centeroids = new List<(int, int)>();
         var numCentroidsPerRow = (int)Math.Ceiling(Math.Sqrt(mapNumDistricts));
         var numCentroidsPerColumn = (int)Math.Ceiling(mapNumDistricts / (double)numCentroidsPerRow);
@@ -215,6 +194,44 @@ class Gerrymandering {
         }
 
         return centeroids;
+    }
+    
+    private static List<(int,int)> GetRandomCentroids(int mapNumDistricts, int mapWidth, int mapHeight, int seed = 11, int minDistance = 5) {
+        var centeroids = new List<(int, int)>();
+        // depending on the seed and minDistance/maxDistance the model can be infeasible
+        var random = new Random(seed);
+        for (int i = 0; i < mapNumDistricts; i++) {
+            var x = random.Next(mapWidth);
+            var y = random.Next(mapHeight);
+            var centroid = (x, y);
+            var tooClose = false;
+            foreach (var otherCentroid in centeroids)
+            {
+                // to avoid centroids being too close together
+                var distance = GetDistance(centroid, otherCentroid);
+                if (distance < minDistance) {
+                    tooClose = true;
+                    break;
+                }
+            }
+
+            if (tooClose) {
+                i--;
+            }
+            else {
+                centeroids.Add(centroid);
+            }
+        }
+
+        return centeroids;
+    }
+
+    private static double GetDistance(Cell cell, (int, int) centroid) {
+        return GetDistance((cell.X, cell.Y), centroid);
+    }
+    
+    private static double GetDistance((int, int) pointA, (int, int) pointB) {
+        return Math.Sqrt(Math.Pow(pointA.Item1 - pointB.Item1, 2) + Math.Pow(pointA.Item2 - pointB.Item2, 2));
     }
 
     private static Map ReadMap(int numDistricts) {
@@ -286,7 +303,7 @@ class Gerrymandering {
 
         var bitmap = new SKBitmap(width * cellSize, height * cellSize);
         var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Aqua);
+        canvas.Clear(SKColors.White);
 
         var paint = new SKPaint();
         paint.StrokeWidth = 1;
@@ -313,7 +330,7 @@ class Gerrymandering {
 
         var bitmap = new SKBitmap(width * cellSize, height * cellSize);
         var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Aqua);
+        canvas.Clear(SKColors.White);
 
         var numDistricts = map.NumDistricts;
         var districtColors = new SKColor[numDistricts];
@@ -331,7 +348,8 @@ class Gerrymandering {
         }
 
         // draw centroids
-        var centroids = GetCentroids(map.NumDistricts, map.Width, map.Height);
+        //var centroids = GetCentroids(map.NumDistricts, map.Width, map.Height);
+        var centroids = GetRandomCentroids(map.NumDistricts, map.Width, map.Height);
         for (int i = 0; i < centroids.Count; i++) {
             var centroid = centroids[i];
             paint.Color = SKColors.Black;
