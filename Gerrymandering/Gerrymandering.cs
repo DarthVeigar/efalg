@@ -160,10 +160,10 @@ class Gerrymandering {
             // will be 1 if district is won, 0 otherwise
             var win = model.AddVar(0, 1, 0, GRB.BINARY, $"var_district_{district}_win");
             districtWins[district] = win;
-            model.AddConstr(districtVotesDiff[district] >= 1 + bigM * (1 - win), $"constr_bigM1_{district}");
+            model.AddConstr(districtVotesDiff[district] >= 1 - bigM * (1 - win), $"constr_bigM1_{district}");
             model.AddConstr(districtVotesDiff[district] <= (1 - 1)+ bigM * win, $"constr_bigM2_{district}");
             // model.AddConstr(
-            //     winnerVotesPerDistrict[district] >= loserVotesPerDistrict[district] + 1 + bigM * (1 - win),
+            //     winnerVotesPerDistrict[district] >= loserVotesPerDistrict[district] + 1 - bigM * (1 - win),
             //     $"constr_bigM1_{district}");
             // model.AddConstr(
             //     winnerVotesPerDistrict[district] <= loserVotesPerDistrict[district] + (1 - 1) + bigM * win,
