@@ -31,7 +31,7 @@ class Gerrymandering {
         Console.WriteLine($"Number of blue cells: {map.Cells.Count(c => c.BlueVotes > c.RedVotes)}");
         Console.WriteLine($"Number of tied cells: {map.Cells.Count(c => c.BlueVotes == c.RedVotes)}");
 
-        var model = GetDistrictGerrymanderModel(map, numDistricts, false);
+        var model = GetDistrictGerrymanderModel(map, numDistricts, true);
 
         model.Optimize();
 
@@ -79,7 +79,7 @@ class Gerrymandering {
         }
 
         // district sizes must be within X of each other
-        var maxDistrictDiff = 5;
+        var maxDistrictDiff = 1; // 0 is infeasible, suspicious
         for (int district = 0; district < numDistricts; district++) {
             for (int otherDistrict = district + 1; otherDistrict < numDistricts; otherDistrict++) {
                 // need to have two constraints because of the absolute value
@@ -90,9 +90,27 @@ class Gerrymandering {
             }
         }
         
-        // TODO minimize district size difference, multiple objectives
-        
-        // TODO an objective to minimize totalVotes differences between the districts
+        // minimize district size difference with multiple objectives
+  
+        var districtSizeDiff = new GRBVar[numDistricts, numDistricts];
+        var districtSizeDiffSum = new GRBLinExpr(); // need a quadratic expression for the square
+        /*
+  for (int district = 0; district < numDistricts; district++) {
+      for (int otherDistrict = 0; otherDistrict < numDistricts; otherDistrict++) {
+          // by using a variable that is conditioned I can void quadratic expressions
+          var absDiff = model.AddVar(0, GRB.INFINITY, 0, GRB.CONTINUOUS,
+              $"var_district_{district}_minus_{otherDistrict}_abs_diff");
+          districtSizeDiff[district, otherDistrict] = absDiff;
+          model.AddConstr(absDiff >= districtSizeVars[district] - districtSizeVars[otherDistrict],
+              $"constr_district_{district}_minus_{otherDistrict}_abs_diff_greater_than_{districtSizeVars[district]}_{districtSizeVars[otherDistrict]}");
+          model.AddConstr(absDiff >= districtSizeVars[otherDistrict] - districtSizeVars[district],
+              $"constr_district_{otherDistrict}_minus_{district}_abs_diff_greater_than_{districtSizeVars[otherDistrict]}_{districtSizeVars[district]}");
+          // it has to be positive, makes the sum easier
+          model.AddConstr(absDiff >= 0, $"constr_district_{district}_minus_{otherDistrict}_abs_diff_positive");
+          districtSizeDiffSum += absDiff;
+      }
+  }
+  */
 
         //!--------------Compactness Constraint----------------
         // the centroids are placed in a grid pattern, random would also be possible with some additional constraints?
@@ -110,6 +128,7 @@ class Gerrymandering {
 
             distanceToCentroids[district] = sum;
         }
+        
         // lower then 5 seems to make it infeasible
         var maxDistanceToCentroid = 5;
         for (int district = 0; district < numDistricts; district++) {
@@ -118,6 +137,10 @@ class Gerrymandering {
         }
 
         // TODO minimize distance to centroid, multiple objectives
+        var distanceToCentroidSum = new GRBLinExpr();
+        for (int district = 0; district < numDistricts; district++) {
+            distanceToCentroidSum += distanceToCentroids[district];
+        }
 
         //!--------------District Vote Difference Variables (xVotes-yVotes)----------------
         var districtVotesDiff = new GRBLinExpr[numDistricts];
@@ -164,6 +187,19 @@ class Gerrymandering {
         model.AddConstr(districtsWon == numDistricts / 2 + 1, "win_by_one");
 
         model.SetObjective(districtsWon, GRB.MAXIMIZE);
+        // why cant I say minimize districtsWon and minimize districtSizeDiffSum?
+        //model.SetObjectiveN(districtsWon, 0, 1, 1, 0, 0, "maximize_districts_won");
+        //model.SetObjectiveN(districtSizeDiffSum, 1, 1, 1, 0, 0, "minimize_district_size_diff");
+        
+        /*
+        var weightDistrictsWon = 5;
+        var weightDistrictSizeDiff = 0;
+        var weightDistanceToCentroid = 0;
+        model.SetObjective(weightDistrictsWon * (numDistricts - districtsWon) 
+                           + weightDistrictSizeDiff * districtSizeDiffSum
+                + weightDistanceToCentroid * distanceToCentroidSum
+            , GRB.MINIMIZE);
+            */
 
         return model;
     }
@@ -379,18 +415,15 @@ class Gerrymandering {
         }
     }
 
-    class District {
-        public List<Cell> Cells { get; }
+    class District
+    {
+        public List<Cell> Cells { get; } = new List<Cell>();
         public int BlueVotes => Cells.Sum(c => c.BlueVotes);
         public int RedVotes => Cells.Sum(c => c.RedVotes);
         public int RedMinusBlue => RedVotes - BlueVotes;
         public int BlueMinusRed => BlueVotes - RedVotes;
         public int TotalVotes => RedVotes + BlueVotes;
         public int Size => Cells.Count;
-
-        public District() {
-            Cells = new List<Cell>();
-        }
     }
 
     class Cell {
