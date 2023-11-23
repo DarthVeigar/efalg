@@ -26,6 +26,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Minesweeper", "Minesweeper\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MaxFlow", "MaxFlow\MaxFlow.csproj", "{921F2D53-3D8E-49D2-B840-B382EC3436FE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Wine", "Wine\Wine.csproj", "{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -84,5 +86,9 @@ Global
 		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
