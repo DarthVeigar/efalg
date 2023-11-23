@@ -24,6 +24,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gerrymandering", "Gerrymand
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Minesweeper", "Minesweeper\Minesweeper.csproj", "{89510692-4D93-41D8-8736-D4FD8B4D2CDA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MaxFlow", "MaxFlow\MaxFlow.csproj", "{921F2D53-3D8E-49D2-B840-B382EC3436FE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -78,5 +80,9 @@ Global
 		{89510692-4D93-41D8-8736-D4FD8B4D2CDA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{89510692-4D93-41D8-8736-D4FD8B4D2CDA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{89510692-4D93-41D8-8736-D4FD8B4D2CDA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{921F2D53-3D8E-49D2-B840-B382EC3436FE}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
