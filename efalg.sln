@@ -28,6 +28,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MaxFlow", "MaxFlow\MaxFlow.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Wine", "Wine\Wine.csproj", "{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PilesOfMoney", "PilesOfMoney\PilesOfMoney.csproj", "{A93C9627-F036-4533-A2E2-37958A6E2584}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KnapSack", "KnapSack\KnapSack.csproj", "{AF0F2C60-726C-4CEF-B369-1ADE97E28290}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -90,5 +94,13 @@ Global
 		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AA923AFF-7687-4D60-9AD0-7CD56F30F8A3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A93C9627-F036-4533-A2E2-37958A6E2584}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A93C9627-F036-4533-A2E2-37958A6E2584}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A93C9627-F036-4533-A2E2-37958A6E2584}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A93C9627-F036-4533-A2E2-37958A6E2584}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
