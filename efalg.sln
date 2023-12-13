@@ -32,6 +32,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PilesOfMoney", "PilesOfMone
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KnapSack", "KnapSack\KnapSack.csproj", "{AF0F2C60-726C-4CEF-B369-1ADE97E28290}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fibonacci", "Fibonacci\Fibonacci.csproj", "{6E3C420A-4304-439E-A86F-788C8424D632}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LCS", "LCS\LCS.csproj", "{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -102,5 +106,13 @@ Global
 		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AF0F2C60-726C-4CEF-B369-1ADE97E28290}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E3C420A-4304-439E-A86F-788C8424D632}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E3C420A-4304-439E-A86F-788C8424D632}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E3C420A-4304-439E-A86F-788C8424D632}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E3C420A-4304-439E-A86F-788C8424D632}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

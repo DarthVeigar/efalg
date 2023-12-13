@@ -90,7 +90,7 @@ class Wine {
         if (usedTime > timeToParty) {
             // we keep adding edges back in till the shortest path is less than the time we have
             while (usedTime > timeToParty) {
-                var discardedEdge = discardedEdges.Pop();dd-01DS
+                var discardedEdge = discardedEdges.Pop();
                 vertices[discardedEdge.FromId].Edges.Add(discardedEdge);
                 vertices[discardedEdge.ToId].Edges.Add(discardedEdge);
                 (maxLoad, usedTime) = ShortestPath(vertices, source, sink);

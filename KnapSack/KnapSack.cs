@@ -1,4 +1,6 @@
-﻿namespace KnapSack;
+﻿using System.Diagnostics;
+
+namespace KnapSack;
 
 class KnapSack {
     public class Item {
@@ -14,69 +16,74 @@ class KnapSack {
         new Item { Weight = 12, Value = 4 },
     };
 
-    public static int capacity = 15;
-
     static void Main(string[] args) {
-        Console.WriteLine("0/1 Solution: 15");
-        Console.WriteLine("0/N Solution: 36");
-        Console.WriteLine("0/2 Bounded Solution: 29");
-        var maxValue = MaxValueBinaryRecursive(0, capacity);
-        Console.WriteLine($"0/1 Max value recursive: {maxValue}");
-        maxValue = MaxValueUnboundedRecursive(0, capacity);
-        Console.WriteLine($"0/N Max value recursive: {maxValue}");
-        maxValue = MaxValueBoundedRecursive(2, 0, capacity);
-        Console.WriteLine($"0/2 Bounded Max value recursive: {maxValue}");
+        var n = 20;
+        var memo = new int[n+1];
+        memo[0] = 0;
+        for (int i = 1; i < memo.Length; i++) {
+            memo[i] = -1;
+        }
+        Console.WriteLine("KnapSack");
+        Console.WriteLine("--------");
+        var sw = new Stopwatch();
+        sw.Start();
+        var maxValue = MaxValueOfContainer(n);
+        sw.Stop();
+        var time = sw.ElapsedMilliseconds;
+        Console.WriteLine($"MaxValueOfContainer({n}) = {maxValue} after {time} ms");
+        sw.Restart(); 
+        var maxValueMemo = MaxValueOfContainerMemo(n, memo);
+        sw.Stop();
+        var memoTime = sw.ElapsedMilliseconds;
+        Console.WriteLine($"MaxValueOfContainerMemo({n}, memo) = {maxValueMemo} after {memoTime} ms");
+        sw.Restart();
+        var maxValueTable = MaxValueOfContainerTable(n);
+        sw.Stop();
+        var tableTime = sw.ElapsedMilliseconds;
+        Console.WriteLine($"MaxValueOfContainerTable({n}) = {maxValueTable} after {tableTime} ms");
     }
 
-    private static int MaxValueBinaryRecursive(int currentItem, int remainingCapacity) {
-        if (remainingCapacity == 0 || currentItem >= items.Length) {
-            return 0;
+    static int MaxValueOfContainer(int capacity) {
+        var maxValue = 0;
+        // if no items fit in the container we will return 0
+        foreach (var i in items) {
+            if (capacity >= i.Weight) {
+                var valueWithItem = i.Value + MaxValueOfContainer(capacity - i.Weight);
+                if (valueWithItem > maxValue) maxValue = valueWithItem;
+            }
         }
 
-        var item = items[currentItem];
-        var withTakingItem = 0;
-        // can we take the item?
-        if (item.Weight <= remainingCapacity) {
-            withTakingItem += MaxValueBinaryRecursive(currentItem + 1, remainingCapacity - item.Weight) + item.Value;
-        }
-
-        var withoutTakingItem = MaxValueBinaryRecursive(currentItem + 1, remainingCapacity);
-        return Math.Max(withTakingItem, withoutTakingItem);
+        return maxValue;
     }
 
-    private static int MaxValueUnboundedRecursive(int currentItem, int remainingCapacity) {
-        if (remainingCapacity == 0 || currentItem >= items.Length) {
-            return 0;
+    static int MaxValueOfContainerMemo(int capacity, int[] memo) {
+        if (memo[capacity] != -1) return memo[capacity];
+
+        foreach (var i in items) {
+            if (capacity >= i.Weight) {
+                var valueWithItem = i.Value + MaxValueOfContainerMemo(capacity - i.Weight, memo);
+                if (valueWithItem > memo[capacity]) {
+                    memo[capacity] = valueWithItem;
+                }
+            }
         }
 
-        var item = items[currentItem];
-        var withTakingItem = 0;
-        // can we take the item?
-        if (item.Weight <= remainingCapacity) {
-            // we can take the item multiple times so we do not increment currentItem
-            withTakingItem += MaxValueUnboundedRecursive(currentItem, remainingCapacity - item.Weight) + item.Value;
-        }
-
-        var withoutTakingItem = MaxValueUnboundedRecursive(currentItem + 1, remainingCapacity);
-        return Math.Max(withTakingItem, withoutTakingItem);
+        return memo[capacity];
     }
-
-    private static int MaxValueBoundedRecursive(int bound, int currentItem, int remainingCapacity, int timesTaken = 0) {
-        if (remainingCapacity == 0 || currentItem >= items.Length) {
-            return 0;
+    
+    static int MaxValueOfContainerTable(int capacity) {
+        var table = new int[capacity + 1];
+        table[0] = 0;
+        for (int i = 1; i < table.Length; i++) {
+            foreach (var item in items) {
+                if (i >= item.Weight) {
+                    var valueWithItem = item.Value + table[i - item.Weight];
+                    if (valueWithItem > table[i]) {
+                        table[i] = valueWithItem;
+                    }
+                }
+            }
         }
-
-        var item = items[currentItem];
-        var withTakingItem = 0;
-        // can we take the item? Can only take it bound times
-        if (timesTaken < bound && item.Weight <= remainingCapacity) {
-            // we can take the item multiple times so we do not increment currentItem, we do increment timesTaken 
-            // because we are taking the item
-            withTakingItem += MaxValueBoundedRecursive(bound, currentItem, remainingCapacity - item.Weight, timesTaken + 1) +
-                              item.Value;
-        }
-
-        var withoutTakingItem = MaxValueBoundedRecursive(bound, currentItem + 1, remainingCapacity);
-        return Math.Max(withTakingItem, withoutTakingItem);
+        return table[capacity];
     }
 }
