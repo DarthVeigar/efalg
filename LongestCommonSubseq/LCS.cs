@@ -1,4 +1,4 @@
-﻿namespace LCS;
+﻿namespace LongestCommonSubseq;
 
 class LCS {
     public static string textA = "stone";

@@ -6,7 +6,7 @@
         var max = MaxMoney(0);
         Console.WriteLine(max);
     }
-
+    
     private static int MaxMoney(int firstAllowedPiles) {
         if (firstAllowedPiles >= piles.Length) {
             return 0;

@@ -12,8 +12,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Mosaic", "Mosaic\Mosaic.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Triangulation", "Triangulation\Triangulation.csproj", "{D65B3F34-694D-4179-B2EB-9041712594FF}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bentley", "Bentley\Bentley.csproj", "{40951FF4-EE90-483E-9023-2759348D248C}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FencePosts", "FencePosts\FencePosts.csproj", "{BC6B041A-B16B-4A5B-BD13-6D2AF339853C}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GurobiExample", "GurobiExample\GurobiExample.csproj", "{C6FD9C37-7366-44A5-88BD-B89C473B8DEC}"
@@ -34,7 +32,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KnapSack", "KnapSack\KnapSa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Fibonacci", "Fibonacci\Fibonacci.csproj", "{6E3C420A-4304-439E-A86F-788C8424D632}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LCS", "LCS\LCS.csproj", "{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LongestCommonSubseq", "LongestCommonSubseq\LongestCommonSubseq.csproj", "{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KnapSack01", "KnapSack01\KnapSack01.csproj", "{1E42EC4B-C339-4727-8144-D7AC63E1BEC9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EditDistance", "EditDistance\EditDistance.csproj", "{FF7643D0-9E50-4816-A0FB-41A949610A2E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -66,10 +68,6 @@ Global
 		{D65B3F34-694D-4179-B2EB-9041712594FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D65B3F34-694D-4179-B2EB-9041712594FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D65B3F34-694D-4179-B2EB-9041712594FF}.Release|Any CPU.Build.0 = Release|Any CPU
-		{40951FF4-EE90-483E-9023-2759348D248C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{40951FF4-EE90-483E-9023-2759348D248C}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{40951FF4-EE90-483E-9023-2759348D248C}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{40951FF4-EE90-483E-9023-2759348D248C}.Release|Any CPU.Build.0 = Release|Any CPU
 		{BC6B041A-B16B-4A5B-BD13-6D2AF339853C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{BC6B041A-B16B-4A5B-BD13-6D2AF339853C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BC6B041A-B16B-4A5B-BD13-6D2AF339853C}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -114,5 +112,13 @@ Global
 		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{F825DDE1-1F05-4C02-BEDE-8C02F09E728E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1E42EC4B-C339-4727-8144-D7AC63E1BEC9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1E42EC4B-C339-4727-8144-D7AC63E1BEC9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1E42EC4B-C339-4727-8144-D7AC63E1BEC9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1E42EC4B-C339-4727-8144-D7AC63E1BEC9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FF7643D0-9E50-4816-A0FB-41A949610A2E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FF7643D0-9E50-4816-A0FB-41A949610A2E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FF7643D0-9E50-4816-A0FB-41A949610A2E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FF7643D0-9E50-4816-A0FB-41A949610A2E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
