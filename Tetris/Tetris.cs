@@ -25,58 +25,52 @@ class Tetris {
         using var outp = new StreamWriter("tetris.out");
 
         (var pieces, var instructions) = ParseInput();
-        var heights = new int[FIELD_WIDTH];
 
-        var memo = new Dictionary<(int,int,int,int), int>();
+        var memo = new Dictionary<(int, int, int, int), int>();
 
-        int MinHeight(int[] heights, int intructionIndex) {
-            if (intructionIndex > instructions.Length - 1) {
-                return heights.Max();
+        int MinHeight(int col1, int col2, int col3, int instructionIndex) {
+            if (instructionIndex > instructions.Length - 1) {
+                return TripleMax(col1, col2, col3);
             }
 
             //var hash = GetHash(heights, intructionIndex);
-            var hash = (heights[0], heights[1], heights[2], intructionIndex);
-            
-            if (memo.ContainsKey(hash)) {
-                return memo[hash];
+            var hash = (col1, col2, col3, instructionIndex);
+
+            if (memo.TryGetValue(hash, out var val)) {
+                return val;
             }
 
-            var instruction = instructions[intructionIndex];
+            var instruction = instructions[instructionIndex];
             var piece = pieces[instruction];
 
             foreach (var placement in piece.Placements) {
-                var previousHeights = CopyArray(heights);
-                heights = PlacePiece(placement, heights);
-                var result = MinHeight(heights, intructionIndex + 1);
-                
-                if (!memo.ContainsKey(hash)) {
-                    memo.Add(hash, result);
+                var (newCol1, newCol2, newCol3) = PlacePiece(placement, col1, col2, col3);
+                var result = MinHeight(newCol1, newCol2, newCol3, instructionIndex + 1);
+
+                if (memo.TryGetValue(hash, out var oldVal)) {
+                    memo[hash] = Math.Min(oldVal, result);
                 }
                 else {
-                    memo[hash] = Math.Min(memo[hash], result);
+                    memo[hash] = result;
                 }
-
-                // backtrack
-                heights = previousHeights;
             }
 
             return memo[hash];
         }
 
-        var minHeight = MinHeight(heights, 0);
+        var minHeight = MinHeight(0, 0, 0, 0);
 #if DEBUG
         Console.WriteLine(minHeight);
 #endif
         outp.Write(minHeight);
     }
 
-    static int[] PlacePiece(Placement placement, int[] heights) {
-        var loadedHeights = new int[PLACEMENT_WIDTH];
-        for (var x = 0; x < PLACEMENT_WIDTH; x++) {
-            loadedHeights[x] += heights[x] + placement.Load[x];
-        }
+    static (int, int, int) PlacePiece(Placement placement, int col1, int col2, int col3) {
+        var loadedHeight1 = col1 + placement.Load[0];
+        var loadedHeight2 = col2 + placement.Load[1];
+        var loadedHeight3 = col3 + placement.Load[2];
 #if DEBUG
-        Console.WriteLine($"Heights: {string.Join(" ", heights)}");
+        Console.WriteLine($"Heights: {col1} {col2} {col3}");
         Console.WriteLine($"Placing:");
         for (var y = 0; y < PLACEMENT_HEIGHT; y++) {
             for (var x = 0; x < PLACEMENT_WIDTH; x++) {
@@ -86,25 +80,16 @@ class Tetris {
             Console.WriteLine();
         }
 
-        Console.WriteLine($"LoadedHeights: {string.Join(" ", loadedHeights)}");
+        Console.WriteLine($"LoadedHeights: {loadedHeight1} {loadedHeight2} {loadedHeight3}");
 #endif
 
-        var addHeight = heights.Min();
+        var addHeight = TripleMin(col1, col2, col3);
         // try and add at this height otherwise add at the next height
         var canAdd = false;
         while (!canAdd) {
-            var acceptedColumns = 0;
-            for (var x = 0; x < PLACEMENT_WIDTH; x++) {
-                // if this is the case for all we can add at this height
-                if (addHeight + placement.HeightProfileAbove[x] >= loadedHeights[x] || placement.Load[x] == 0) {
-                    acceptedColumns++;
-                }
-                else {
-                    //Console.WriteLine($"Cannot add at height {addHeight} because of column {x}");
-                }
-            }
-
-            if (acceptedColumns == PLACEMENT_WIDTH) {
+            if ((placement.Load[0] == 0 || addHeight + placement.HeightProfileAbove[0] >= loadedHeight1 ) &&
+                (placement.Load[1] == 0 || addHeight + placement.HeightProfileAbove[1] >= loadedHeight2) &&
+                (placement.Load[2] == 0 || addHeight + placement.HeightProfileAbove[2] >= loadedHeight3)) {
                 canAdd = true;
             }
             else {
@@ -112,18 +97,14 @@ class Tetris {
             }
         }
 
-        var newHeights = CopyArray(heights);
-        for (var x = 0; x < PLACEMENT_WIDTH; x++) {
-            if (placement.HeightProfileAbove[x] > 0) {
-                newHeights[x] = addHeight + placement.HeightProfileAbove[x];
-            }
-        }
 #if DEBUG
         Console.WriteLine($"Adding at height: {addHeight}");
-        Console.WriteLine($"NewHeights: {string.Join(" ", newHeights)}");
 #endif
-
-        return newHeights;
+        
+        var newCol1 = placement.HeightProfileAbove[0] == 0 ? col1 :addHeight + placement.HeightProfileAbove[0];
+        var newCol2 = placement.HeightProfileAbove[1] == 0 ? col2 :addHeight + placement.HeightProfileAbove[1];
+        var newCol3 = placement.HeightProfileAbove[2] == 0 ? col3 :addHeight + placement.HeightProfileAbove[2];
+        return (newCol1, newCol2, newCol3);
     }
 
     class Piece {
@@ -132,6 +113,14 @@ class Tetris {
 
     static string GetHash(int[] height, int instrucitonIndex) {
         return string.Join(";", height) + ";" + instrucitonIndex;
+    }
+
+    static int TripleMin(int a, int b, int c) {
+        return Math.Min(a, Math.Min(b, c));
+    }
+
+    static int TripleMax(int a, int b, int c) {
+        return Math.Max(a, Math.Max(b, c));
     }
 
     class Placement {
