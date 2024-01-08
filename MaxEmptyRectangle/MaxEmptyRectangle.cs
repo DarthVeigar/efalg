@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace MaxEmptyRectangle;
 
 class MaxEmptyRectangle {
-    static readonly Random random = new Random();
+    static readonly Random random = new Random(Seed: 42);
     static readonly int populationSize = 100;
     static readonly int maxGenerations = 200;
 
@@ -15,11 +15,14 @@ class MaxEmptyRectangle {
     static readonly float upperBound = 1 - epsilon;
 
     static void Main() {
-        var samples = new float[10000];
-        for (var i = 0; i < 10000; i++) {
-            samples[i] = PickFromGaussian();
-        }
-
+        // some test cases
+        var rect = new Rectangle(new Vector2(0.5f, 0.5f), 1f, 1f, 0);
+        Debug.Assert(!IsInBounds(rect), "Rectangle should not be in bounds because of epsilon safety");
+        Debug.Assert(!ClampRectangle(rect).Equals(rect), "Clamped rectangle should be different");
+        Debug.Assert(IsInBounds(ClampRectangle(rect)), "Clamped rectangle should be in bounds");
+        Console.WriteLine("Passed test cases!");
+        
+        // read input
         var seconds = float.Parse(Next(input));
         var numClouds = int.Parse(Next(input));
         var clouds = new Cloud[numClouds];
@@ -34,7 +37,7 @@ class MaxEmptyRectangle {
             clouds[i] = new Cloud(points);
         }
 
-        for(var i = 0; i < numClouds; i++) {
+        for (var i = 0; i < numClouds; i++) {
             // create directory for each cloud
             Directory.CreateDirectory($"./{i}");
             DrawCloud(clouds[i], $"./{i}/cloud.png");
@@ -57,9 +60,9 @@ class MaxEmptyRectangle {
             foreach (var individual in population) {
                 individual.Fitness = Fitness(cloud, individual);
             }
-            
+
             DrawCloudWithPopulation(cloud, population, $"./{id}/gen{i}.png");
-            
+
             // check for convergence
             var bestFitness = population.Max(individual => individual.Fitness);
             Console.WriteLine($"Generation {i}: best fitness = {bestFitness}");
@@ -69,14 +72,15 @@ class MaxEmptyRectangle {
                     Console.WriteLine($"Converged after {i} generations");
                     break;
                 }
-            } else {
+            }
+            else {
                 gensOfNoImprovement = 0;
             }
-            
+
             lastBestFitness = bestFitness;
-            
+
             var newPopulation = new Rectangle[populationSize];
-            
+
             var numElites = (int)(populationSize * eliteRate);
             var elites = Elite(population, numElites);
 
@@ -126,15 +130,22 @@ class MaxEmptyRectangle {
     }
 
     static Rectangle ClampRectangle(Rectangle rectangle) {
-        var x = Math.Min(Math.Max(rectangle.X, lowerBound), upperBound);
-        var y = Math.Min(Math.Max(rectangle.Y, lowerBound), upperBound);
-        var width = Math.Min(rectangle.Width, upperBound - x);
-        var height = Math.Min(rectangle.Height, upperBound - y);
-        return new Rectangle(x, y, width, height);
-    }
-    
-    static Rectangle CreateAmbiguousRectangle(Rectangle rectangle) {
-        return rectangle;
+        rectangle.AngleRad %= MathF.PI;
+        // clamp the rectangle so that it is within the bounds
+        var (a, b, c, d) = rectangle.GetCornerPoints();
+        var minX = Math.Min(a.X, Math.Min(b.X, Math.Min(c.X, d.X)));
+        minX = Math.Max(minX, lowerBound);
+        var maxX = Math.Max(a.X, Math.Max(b.X, Math.Max(c.X, d.X)));
+        maxX = Math.Min(maxX, upperBound);
+        var minY = Math.Min(a.Y, Math.Min(b.Y, Math.Min(c.Y, d.Y)));
+        minY = Math.Max(minY, lowerBound);
+        var maxY = Math.Max(a.Y, Math.Max(b.Y, Math.Max(c.Y, d.Y)));
+        maxY = Math.Min(maxY, upperBound);
+
+        var halfWidth = (maxX - minX) / 2;
+        var halfHeight = (maxY - minY) / 2;
+        var center = new Vector2(minX + halfWidth, minY + halfHeight);
+        return new Rectangle(center, halfWidth * 2, halfHeight * 2, rectangle.AngleRad);
     }
 
     static float Fitness(Cloud cloud, Rectangle rectangle) {
@@ -149,11 +160,14 @@ class MaxEmptyRectangle {
     }
 
     static Rectangle GaussianMutate(Rectangle rectangle, float stdDev = 0.05f) {
-        var mutated = new Rectangle(rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
-        mutated.X += PickFromGaussian(stdDev: stdDev);
-        mutated.Y += PickFromGaussian(stdDev: stdDev);
+        var mutated = new Rectangle(rectangle);
+        var center = mutated.Center;
+        center.X += PickFromGaussian(stdDev: stdDev);
+        center.Y += PickFromGaussian(stdDev: stdDev);
+        mutated.Center = center;
         mutated.Width += PickFromGaussian(stdDev: stdDev);
         mutated.Height += PickFromGaussian(stdDev: stdDev);
+        mutated.AngleRad += PickFromGaussian(stdDev: stdDev);
         return mutated;
     }
 
@@ -164,15 +178,13 @@ class MaxEmptyRectangle {
 
     static Rectangle HeuristicCrossover(Rectangle parent1, Rectangle parent2) {
         // From http://www.tomaszgwiazda.com/heuristicX.htm
-        var weight = random.NextDouble();
+        var weight = NextFloat();
 
         return new Rectangle(
-            (float)(Math.Min(parent1.X, parent2.X) * weight + Math.Max(parent1.X, parent2.X) * (1 - weight)),
-            (float)(Math.Min(parent1.Y, parent2.Y) * weight + Math.Max(parent1.Y, parent2.Y) * (1 - weight)),
-            (float)(Math.Min(parent1.Width, parent2.Width) * weight +
-                    Math.Max(parent1.Width, parent2.Width) * (1 - weight)),
-            (float)(Math.Min(parent1.Height, parent2.Height) * weight +
-                    Math.Max(parent1.Height, parent2.Height) * (1 - weight))
+            parent1.Center * weight + parent2.Center * (1 - weight),
+            parent1.Width * weight + parent2.Width * (1 - weight),
+            parent1.Height * weight + parent2.Height * (1 - weight),
+            parent1.AngleRad * weight + parent2.AngleRad * (1 - weight)
         );
     }
 
@@ -181,10 +193,10 @@ class MaxEmptyRectangle {
     }
 
     static Rectangle RouletteSelect(Rectangle[] population) {
-        float totalFitness = population.Sum(individual => individual.Fitness);
-        float landedOn = (float)random.NextDouble() * totalFitness;
-        float offset = 0;
-        int selected = 0;
+        var totalFitness = population.Sum(individual => individual.Fitness);
+        var landedOn = NextFloat() * totalFitness;
+        var offset = 0f;
+        var selected = 0;
 
         for (int i = 0; i < population.Length; i++) {
             offset += population[i].Fitness;
@@ -213,37 +225,42 @@ class MaxEmptyRectangle {
         var population = new Rectangle[size];
         for (var i = 0; i < size; i++) {
             population[i] = GenerateRandomRectangle();
+            Console.WriteLine($"Generated rectangle {i}: {population[i]}");
         }
 
         return population;
     }
 
     static Rectangle GenerateRandomRectangle() {
-        var a = new Vector2(
-            (float)random.NextDouble() * (upperBound - lowerBound) + lowerBound,
-            (float)random.NextDouble() * (upperBound - lowerBound) + lowerBound
-        );
-        var b = new Vector2(
-            (float)random.NextDouble() * (upperBound - lowerBound) + lowerBound,
-            (float)random.NextDouble() * (upperBound - lowerBound) + lowerBound
+        // only want an angle between 0 and pi, i.e. 0 and 180 degrees
+        var rad = NextFloat() * MathF.PI;
+        var center = new Vector2(
+            NextFloat() * (upperBound - lowerBound) + lowerBound,
+            NextFloat() * (upperBound - lowerBound) + lowerBound
         );
 
-        var width = Math.Abs(a.X - b.X);
-        var height = Math.Abs(a.Y - b.Y);
+        var width = NextFloat() * (upperBound - lowerBound) + lowerBound;
+        var height = NextFloat() * (upperBound - lowerBound) + lowerBound;
+        var rect = new Rectangle(center, width, height, rad);
+        Console.WriteLine($"Generated rectangle: {rect}");
+        var clampedRect = ClampRectangle(rect);
+        Console.WriteLine($"Clamped rectangle: {clampedRect}");
 
-        var bottomLeft = new Vector2(
-            Math.Min(a.X, b.X),
-            Math.Min(a.Y, b.Y)
-        );
-
-        var rect = new Rectangle(bottomLeft.X, bottomLeft.Y, width, height);
-        Debug.Assert(IsInBounds(rect));
-        return rect;
+        Debug.Assert(IsInBounds(clampedRect));
+        return clampedRect;
     }
 
     static bool IsInBounds(Rectangle rectangle) {
-        return lowerBound <= rectangle.X && rectangle.X + rectangle.Width <= upperBound &&
-               lowerBound <= rectangle.Y && rectangle.Y + rectangle.Height <= upperBound;
+        var (a, b, c, d) = rectangle.GetCornerPoints();
+        Console.WriteLine($"a: {a}, b: {b}, c: {c}, d: {d}");
+        return a.X >= lowerBound && a.X <= upperBound &&
+               a.Y >= lowerBound && a.Y <= upperBound &&
+               b.X >= lowerBound && b.X <= upperBound &&
+               b.Y >= lowerBound && b.Y <= upperBound &&
+               c.X >= lowerBound && c.X <= upperBound &&
+               c.Y >= lowerBound && c.Y <= upperBound &&
+               d.X >= lowerBound && d.X <= upperBound &&
+               d.Y >= lowerBound && d.Y <= upperBound;
     }
 
     static float PickFromGaussian(float mean = 0, float stdDev = 0.1f) {
@@ -256,7 +273,7 @@ class MaxEmptyRectangle {
     }
 
     static (Vector2[] inside, Vector2[] outside) SplitCloud(Cloud cloud, Rectangle rectangle) {
-        var (a, b, c, d) = GetCorners(rectangle);
+        var (a, b, c, d) = rectangle.GetCornerPoints();
 
         var ab = b - a;
         var bc = c - b;
@@ -285,53 +302,6 @@ class MaxEmptyRectangle {
 
         return (inside.ToArray(), outside.ToArray());
     }
-
-    static (Vector2 a, Vector2 b, Vector2 c, Vector2 d) GetCorners(Rectangle rectangle) {
-        var a = new Vector2(rectangle.X, rectangle.Y);
-
-        var b = new Vector2(
-            a.X + (rectangle.Width * (float)Math.Cos(rectangle.AngleRad)),
-            a.Y + (rectangle.Width * (float)Math.Sin(rectangle.AngleRad))
-        );
-
-        var d = new Vector2(
-            a.X + (rectangle.Height * (float)Math.Cos(rectangle.AngleRad + Math.PI / 2)),
-            a.Y + (rectangle.Height * (float)Math.Sin(rectangle.AngleRad + Math.PI / 2))
-        );
-
-        var c = new Vector2(
-            d.X + (rectangle.Width * (float)Math.Cos(rectangle.AngleRad)),
-            d.Y + (rectangle.Width * (float)Math.Sin(rectangle.AngleRad))
-        );
-
-        return (a, b, c, d);
-    }
-    
-    /*
-    private static (Vector2[] inside, Vector2[] outside) SplitCloud(Cloud cloud, Rectangle rectangle) {
-        var inside = new List<Vector2>();
-        var outside = new List<Vector2>();
-        foreach (var point in cloud.Points) {
-            if (rectangle.X <= point.X && point.X <= rectangle.X + rectangle.Width &&
-                rectangle.Y <= point.Y && point.Y <= rectangle.Y + rectangle.Height) {
-                inside.Add(point);
-            }
-            else {
-                outside.Add(point);
-            }
-        }
-
-        return (inside.ToArray(), outside.ToArray());
-    }
-
-    private static (Vector2 a, Vector2 b, Vector2 c, Vector2 d) GetCorners(Rectangle rectangle) {
-        var a = new Vector2(rectangle.X, rectangle.Y);
-        var b = new Vector2(rectangle.X + rectangle.Width, rectangle.Y);
-        var c = new Vector2(rectangle.X + rectangle.Width, rectangle.Y + rectangle.Height);
-        var d = new Vector2(rectangle.X, rectangle.Y + rectangle.Height);
-        return (a, b, c, d);
-    }
-    */
 
     static readonly IEnumerator<string> input = File.ReadLines("mer.in").SelectMany(line => line.Split(' '))
         .GetEnumerator();
@@ -373,7 +343,7 @@ class MaxEmptyRectangle {
         population = population.OrderBy(individual => individual.Fitness).ToArray();
         for (var i = 0; i < population.Length; i++) {
             var individual = population[i];
-            var (a, b, c, d) = GetCorners(individual);
+            var (a, b, c, d) = individual.GetCornerPoints();
 
             // Invert Y-coordinates for each corner, since the origin is at the top left
             a.Y = 1 - a.Y;
@@ -412,6 +382,10 @@ class MaxEmptyRectangle {
         var fs = new SKFileWStream(path);
         bitmap.Encode(fs, SKEncodedImageFormat.Png, 100);
     }
+
+    static float NextFloat() {
+        return (float)random.NextDouble();
+    }
 }
 
 class Cloud {
@@ -424,23 +398,57 @@ class Cloud {
 
 // for now we just focus on axis-aligned rectangles
 class Rectangle {
-    public float X { get; set; }
-    public float Y { get; set; }
+    public Vector2 Center { get; set; }
     public float Width { get; set; }
     public float Height { get; set; }
     public float AngleRad { get; set; }
     public float Area => Width * Height;
     public float Fitness { get; set; }
 
-    public Rectangle(float x, float y, float width, float height, float angleRad = 0) {
-        X = x;
-        Y = y;
+    public Rectangle(Vector2 center, float width, float height, float angleRad = 0) {
+        Center = center;
         Width = width;
         Height = height;
         AngleRad = angleRad;
     }
 
+    public Rectangle(Rectangle rectangle) {
+        Center = rectangle.Center;
+        Width = rectangle.Width;
+        Height = rectangle.Height;
+        AngleRad = rectangle.AngleRad;
+    }
+
+    public (Vector2 a, Vector2 b, Vector2 c, Vector2 d) GetCornerPoints() {
+        var halfWidth = Width / 2;
+        var halfHeight = Height / 2;
+
+        // Calculate the rotation matrix components
+        var cosTheta = MathF.Cos(AngleRad);
+        var sinTheta = MathF.Sin(AngleRad);
+
+        // Calculate the coordinates of the four corners
+        var topRight = new Vector2();
+        topRight.X = Center.X + (halfWidth * cosTheta) - (halfHeight * sinTheta);
+        topRight.Y = Center.Y + (halfWidth * sinTheta) + (halfHeight * cosTheta);
+
+        var topLeft = new Vector2();
+        topLeft.X = Center.X - (halfWidth * cosTheta) - (halfHeight * sinTheta);
+        topLeft.Y = Center.Y - (halfWidth * sinTheta) + (halfHeight * cosTheta);
+
+        var bottomLeft = new Vector2();
+        bottomLeft.X = Center.X - (halfWidth * cosTheta) + (halfHeight * sinTheta);
+        bottomLeft.Y = Center.Y - (halfWidth * sinTheta) - (halfHeight * cosTheta);
+
+        var bottomRight = new Vector2();
+        bottomRight.X = Center.X + (halfWidth * cosTheta) + (halfHeight * sinTheta);
+        bottomRight.Y = Center.Y + (halfWidth * sinTheta) - (halfHeight * cosTheta);
+
+        return (bottomLeft, bottomRight, topRight, topLeft);
+    }
+
     public override string ToString() {
-        return $"(x={X}, y={Y}, w={Width}, h={Height}, angle={AngleRad}), area={Area}, fitness={Fitness}";
+        return
+            $"(center: {Center}, width: {Width}, height: {Height}, angleRad: {AngleRad}, area: {Area}, fitness: {Fitness})";
     }
 }
