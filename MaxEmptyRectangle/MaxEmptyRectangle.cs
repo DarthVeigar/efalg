@@ -63,6 +63,8 @@ class MaxEmptyRectangle {
                 gensOfNoImprovement++;
                 if (gensOfNoImprovement >= 20) {
                     Console.WriteLine($"Converged after {i} generations");
+                    var theBest = population.OrderByDescending(individual => individual.Fitness).First();
+                    DrawCloudWithPopulation(cloud, new[] { theBest }, $"./{id}/best.png");
                     break;
                 }
             }
@@ -168,7 +170,7 @@ class MaxEmptyRectangle {
         var widthWeight = random.NextDouble();
         var heightWeight = random.NextDouble();
         var angleWeight = random.NextDouble();
-        
+
         return new Rectangle(
             parent1.Center * centerWeight + parent2.Center * (1 - centerWeight),
             parent1.Width * widthWeight + parent2.Width * (1 - widthWeight),
@@ -248,6 +250,7 @@ class MaxEmptyRectangle {
     }
 
     static (Point[] inside, Point[] outside) SplitCloud(Cloud cloud, Rectangle rectangle) {
+        /*
         var (a, b, c, d) = rectangle.CornerPoints;
 
         var ab = b - a;
@@ -266,6 +269,19 @@ class MaxEmptyRectangle {
             var dotBCBC = Point.Dot(bc, bc);
             // when it is on the edge, it is considered inside just to be safe
             if (0 <= dotABAP && dotABAP <= dotABAB && 0 <= dotBCBP && dotBCBP <= dotBCBC) {
+                inside.Add(point);
+            }
+            else {
+                outside.Add(point);
+            }
+        }
+        */
+
+        var inside = new List<Point>();
+        var outside = new List<Point>();
+
+        foreach (var point in cloud.Points) {
+            if (rectangle.Contains(point)) {
                 inside.Add(point);
             }
             else {
@@ -380,18 +396,16 @@ class MaxEmptyRectangle {
                 (float)aY * dim + border, paint);
         }
 
-        paint.Color = SKColors.Red;
-        foreach (var point in cloud.Points) {
-            // Invert the Y-coordinate to change the origin to the bottom left
+        var (inside, outside) = SplitCloud(cloud, currentBest);
+
+        paint.Color = SKColors.Green;
+        foreach (var point in outside) {
             canvas.DrawPoint((float)(point.X * dim), (float)(1 - point.Y) * dim, paint);
         }
 
-        paint.Color = SKColors.Green;
-        foreach (var individual in population) {
-            var (inside, outside) = SplitCloud(cloud, individual);
-            foreach (var point in inside) {
-                canvas.DrawPoint((float)(point.X * dim), (float)(1 - point.Y) * dim, paint);
-            }
+        paint.Color = SKColors.Red;
+        foreach (var point in inside) {
+            canvas.DrawPoint((float)(point.X * dim), (float)(1 - point.Y) * dim, paint);
         }
 
         var fs = new SKFileWStream(path);
@@ -527,6 +541,23 @@ class Rectangle {
         return (a, b, c, d);
     }
 
+    public bool Contains(Point p) {
+        //https://stackoverflow.com/questions/17136084/checking-if-a-point-is-inside-a-rotated-rectangle
+        var (a, b, c, d) = CornerPoints;
+        var areaSum = AreaOfTriangle(a, p, d) + AreaOfTriangle(d, p, c) + AreaOfTriangle(c, p, b) +
+                      AreaOfTriangle(p, b, a);
+        var areaIsGreaterThanRectangle = Math.Abs(areaSum - Area) > 0.00001;
+        // If this sum is greater, then point p is outside the rectangle. 
+        return !areaIsGreaterThanRectangle;
+    }
+
+    private double AreaOfTriangle(Point a, Point b, Point c) {
+        return Math.Abs(
+            (b.X * a.Y - a.X * b.Y)
+            + (c.X * b.Y - b.X * c.Y)
+            + (a.X * c.Y - c.X * a.Y)
+        ) / 2;
+    }
 
     public override string ToString() {
         return
