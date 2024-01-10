@@ -15,6 +15,15 @@ class MaxEmptyRectangle {
     static readonly double upperBound = 1;
 
     static void Main() {
+        // some test cases
+        var rectangle = new Rectangle(new Point(0.5, 0.5), 1, 1);
+        Debug.Assert(rectangle.Contains(new Point(0.5, 0.5)));
+        // on the edge is considered inside
+        Debug.Assert(rectangle.Contains(new Point(0.0, 0.0)));
+        Debug.Assert(rectangle.Contains(new Point(1.0, 1.0)));
+        Debug.Assert(!rectangle.Contains(new Point(0.0, 1.000001)));
+
+
         // read input
         var seconds = double.Parse(Next(input));
         var numClouds = int.Parse(Next(input));
@@ -250,33 +259,6 @@ class MaxEmptyRectangle {
     }
 
     static (Point[] inside, Point[] outside) SplitCloud(Cloud cloud, Rectangle rectangle) {
-        /*
-        var (a, b, c, d) = rectangle.CornerPoints;
-
-        var ab = b - a;
-        var bc = c - b;
-
-        var inside = new List<Point>();
-        var outside = new List<Point>();
-
-        foreach (var point in cloud.Points) {
-            var ap = point - a;
-            var bp = point - b;
-
-            var dotABAP = Point.Dot(ab, ap);
-            var dotABAB = Point.Dot(ab, ab);
-            var dotBCBP = Point.Dot(bc, bp);
-            var dotBCBC = Point.Dot(bc, bc);
-            // when it is on the edge, it is considered inside just to be safe
-            if (0 <= dotABAP && dotABAP <= dotABAB && 0 <= dotBCBP && dotBCBP <= dotBCBC) {
-                inside.Add(point);
-            }
-            else {
-                outside.Add(point);
-            }
-        }
-        */
-
         var inside = new List<Point>();
         var outside = new List<Point>();
 
@@ -303,7 +285,7 @@ class MaxEmptyRectangle {
         return inp.Current;
     }
 
-    static void DrawRectangle(Rectangle rectangle, string path, int dim = 1000, int pointSize = 5,
+    static void DrawRectangle(Rectangle rectangle, string path, int dim = 1000, int pointSize = 3,
         int border = 10) {
         var bitmap = new SKBitmap(dim + 2 * border, dim + 2 * border);
         var canvas = new SKCanvas(bitmap);
@@ -339,7 +321,7 @@ class MaxEmptyRectangle {
         bitmap.Encode(fs, SKEncodedImageFormat.Png, 100);
     }
 
-    static void DrawCloud(Cloud cloud, string path, int dim = 1000, int pointSize = 5, int border = 10) {
+    static void DrawCloud(Cloud cloud, string path, int dim = 1000, int pointSize = 3, int border = 10) {
         var bitmap = new SKBitmap(dim + 2 * border, dim + 2 * border);
         var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
@@ -358,7 +340,7 @@ class MaxEmptyRectangle {
     }
 
     static void DrawCloudWithPopulation(Cloud cloud, Rectangle[] population, string path, int dim = 1000,
-        int pointSize = 5, int border = 10) {
+        int pointSize = 3, int border = 10) {
         var bitmap = new SKBitmap(dim + 2 * border, dim + 2 * border);
         var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
@@ -400,12 +382,12 @@ class MaxEmptyRectangle {
 
         paint.Color = SKColors.Green;
         foreach (var point in outside) {
-            canvas.DrawPoint((float)(point.X * dim), (float)(1 - point.Y) * dim, paint);
+            canvas.DrawPoint((float)(point.X * dim+border), (float)(1 - point.Y) * dim+border, paint);
         }
 
         paint.Color = SKColors.Red;
         foreach (var point in inside) {
-            canvas.DrawPoint((float)(point.X * dim), (float)(1 - point.Y) * dim, paint);
+            canvas.DrawPoint((float)(point.X * dim+border), (float)(1 - point.Y) * dim+border, paint);
         }
 
         var fs = new SKFileWStream(path);
@@ -541,14 +523,26 @@ class Rectangle {
         return (a, b, c, d);
     }
 
-    public bool Contains(Point p) {
+    public bool Contains(Point m) {
+        /*
         //https://stackoverflow.com/questions/17136084/checking-if-a-point-is-inside-a-rotated-rectangle
         var (a, b, c, d) = CornerPoints;
         var areaSum = AreaOfTriangle(a, p, d) + AreaOfTriangle(d, p, c) + AreaOfTriangle(c, p, b) +
                       AreaOfTriangle(p, b, a);
         var areaIsGreaterThanRectangle = Math.Abs(areaSum - Area) > 0.00001;
-        // If this sum is greater, then point p is outside the rectangle. 
+        // If this sum is greater, then point p is outside the rectangle.
         return !areaIsGreaterThanRectangle;
+        */
+
+        //https://math.stackexchange.com/questions/190111/how-to-check-if-a-point-is-inside-a-rectangle
+        //https://stackoverflow.com/questions/2752725/finding-whether-a-point-lies-inside-a-rectangle-or-not#:~:text=In%20any%20case%2C%20for%20any,test%20%2D%20the%20point%20is%20inside.
+        var (a, b, c, d) = CornerPoints;
+        var am = m - a;
+        var ab = b - a;
+        var ad = d - a;
+
+        return 0 <= Point.Dot(am, ab) && Point.Dot(am, ab) <= Point.Dot(ab, ab) &&
+               0 <= Point.Dot(am, ad) && Point.Dot(am, ad) <= Point.Dot(ad, ad);
     }
 
     private double AreaOfTriangle(Point a, Point b, Point c) {
