@@ -8,6 +8,7 @@ class MaxEmptyRectangle {
     static readonly Random random = new Random();
     static readonly int populationSize = 100;
     static readonly int maxGenerations = 200;
+    static readonly int convergenceThreshold = 20;
 
     // Dont want the definition of a rectangle to be ambiguous
     static readonly double epsilon = 0.00001;
@@ -16,12 +17,21 @@ class MaxEmptyRectangle {
 
     static void Main() {
         // some test cases
+#if DEBUG
         var rectangle = new Rectangle(new Point(0.5, 0.5), 1, 1);
         Debug.Assert(rectangle.Contains(new Point(0.5, 0.5)));
-        // on the edge is considered inside
-        Debug.Assert(rectangle.Contains(new Point(0.0, 0.0)));
-        Debug.Assert(rectangle.Contains(new Point(1.0, 1.0)));
-        Debug.Assert(!rectangle.Contains(new Point(0.0, 1.000001)));
+        // on the edge is considered okay
+        Debug.Assert(!rectangle.Contains(new Point(0.0, 0.0)));
+        Debug.Assert(!rectangle.Contains(new Point(1.0, 1.0)));
+        Debug.Assert(rectangle.Contains(new Point(1.0 - epsilon, 1.0 - epsilon)));
+
+        // make sure the guaranteed correct rectangle is okay
+        var point = new Point(0.5, 0.5);
+        var Rectangle = new Rectangle(point, 0, 0);
+        // should be on the edge so okay
+        Debug.Assert(!Rectangle.Contains(point));
+        var shiftedPoint = new Point(0.5 + epsilon, 0.5 + epsilon);
+#endif
 
 
         // read input
@@ -41,8 +51,10 @@ class MaxEmptyRectangle {
 
         for (var i = 0; i < numClouds; i++) {
             // create directory for each cloud
+#if DEBUG
             Directory.CreateDirectory($"./{i}");
             DrawCloud(clouds[i], $"./{i}/cloud.png");
+#endif
             var best = GetMaxEmptyRectangle(i, clouds[i], populationSize, maxGenerations);
             Console.WriteLine($"Best area for cloud {i}: {best.Area}");
         }
@@ -55,6 +67,7 @@ class MaxEmptyRectangle {
         double eliteRate = 0.1) {
         Debug.Assert(mutationRate + reproductionRate + reproduceAndMutateRate + eliteRate <= 1);
         var population = GenerateRandomPopulation(populationSize);
+        // todo add bypass of a rectangle with area 0.
         var lastBestFitness = 0.0;
         var gensOfNoImprovement = 0;
         for (var i = 0; i < maxGenerations; i++) {
@@ -62,18 +75,23 @@ class MaxEmptyRectangle {
             foreach (var individual in population) {
                 individual.Fitness = Fitness(cloud, individual);
             }
-
+#if DEBUG
             DrawCloudWithPopulation(cloud, population, $"./{id}/gen{i}.png");
+#endif
 
             // check for convergence
             var bestFitness = population.Max(individual => individual.Fitness);
+#if DEBUG
             Console.WriteLine($"Generation {i}: best fitness = {bestFitness}");
+#endif
             if (Math.Abs(bestFitness - lastBestFitness) < epsilon) {
                 gensOfNoImprovement++;
-                if (gensOfNoImprovement >= 20) {
-                    Console.WriteLine($"Converged after {i} generations");
+                if (gensOfNoImprovement >= convergenceThreshold) {
                     var theBest = population.OrderByDescending(individual => individual.Fitness).First();
+#if DEBUG
+                    Console.WriteLine($"Converged after {i} generations");
                     DrawCloudWithPopulation(cloud, new[] { theBest }, $"./{id}/best.png");
+#endif
                     break;
                 }
             }
@@ -142,22 +160,23 @@ class MaxEmptyRectangle {
         if (!IsPointInBounds(d)) numCornersOutOfBounds++;
 
         if (numCornersOutOfBounds > 0) {
-            return numCornersOutOfBounds / 4.0;
+            return numCornersOutOfBounds / 4.0; // 0-1
         }
 
-        if (inside.Length == 0) {
-            return rectangle.Area + 3; // want this to always be higher, i.e better then a rectangle with points inside
+        if (inside.Length != 0) {
+            return ((double)outside.Length / cloud.Points.Length) + rectangle.Area + 1; // 1-3
         }
 
-        return (float)outside.Length / cloud.Points.Length + rectangle.Area + 1;
+        // want this to always be highest, i.e better then a rectangle with points inside or corners outside
+        return rectangle.Area + 3; // 3-4
     }
 
     static Rectangle GaussianMutate(Rectangle rectangle, double stdDev = 0.05) {
         var xDiff = PickFromGaussian(stdDev: stdDev);
         var yDiff = PickFromGaussian(stdDev: stdDev);
-        // lets slightly bias the width and height to become larger
-        var widthDiff = PickFromGaussian(mean: stdDev, stdDev: stdDev);
-        var heightDiff = PickFromGaussian(mean: stdDev, stdDev: stdDev);
+        var widthDiff = PickFromGaussian(stdDev: stdDev);
+        var heightDiff = PickFromGaussian(stdDev: stdDev);
+
         var angleRadDiff = PickFromGaussian(stdDev: stdDev);
         return new Rectangle(
             new Point(rectangle.Center.X + xDiff, rectangle.Center.Y + yDiff),
@@ -167,14 +186,99 @@ class MaxEmptyRectangle {
         );
     }
 
-    static (Rectangle, Rectangle) UniformCrossover(Rectangle parent1, Rectangle parent2) {
-        // TODO Uniform crossover
-        return (parent1, parent2);
+    static Rectangle ShiftedGaussianMutate(Rectangle rectangle, double stdDev = 0.05) {
+        var xDiff = PickFromGaussian(stdDev: stdDev);
+        var yDiff = PickFromGaussian(stdDev: stdDev);
+        // maybe it is better to scale just the width or height, but not both
+        var coinFlip = random.NextDouble();
+        var widthDiff = 0.0;
+        var heightDiff = 0.0;
+        if (coinFlip < 0.5) {
+            // lets slightly bias the width and height to become larger
+            widthDiff = PickFromGaussian(mean: stdDev, stdDev: stdDev);
+        }
+        else {
+            heightDiff = PickFromGaussian(mean: stdDev, stdDev: stdDev);
+        }
+
+        var angleRadDiff = PickFromGaussian(stdDev: stdDev);
+        return new Rectangle(
+            new Point(rectangle.Center.X + xDiff, rectangle.Center.Y + yDiff),
+            rectangle.Width + widthDiff,
+            rectangle.Height + heightDiff,
+            rectangle.AngleRad + angleRadDiff
+        );
+    }
+
+
+    static Rectangle CoinFlipGaussianMutate(Rectangle rectangle, double stdDev = 0.05) {
+        var xDiff = PickFromGaussian(stdDev: stdDev);
+        var yDiff = PickFromGaussian(stdDev: stdDev);
+        // maybe it is better to scale just the width or height, but not both
+        var coinFlip = random.NextDouble();
+        var widthDiff = 0.0;
+        var heightDiff = 0.0;
+        if (coinFlip < 0.5) {
+            widthDiff = PickFromGaussian(stdDev: stdDev);
+        }
+        else {
+            heightDiff = PickFromGaussian(stdDev: stdDev);
+        }
+
+        var angleRadDiff = PickFromGaussian(stdDev: stdDev);
+        return new Rectangle(
+            new Point(rectangle.Center.X + xDiff, rectangle.Center.Y + yDiff),
+            rectangle.Width + widthDiff,
+            rectangle.Height + heightDiff,
+            rectangle.AngleRad + angleRadDiff
+        );
+    }
+
+    static Rectangle UnifromMutate(Rectangle rectangle, double range) {
+        // the difference should be between -range and range
+        var xDiff = random.NextDouble() * range * 2 - range;
+        var yDiff = random.NextDouble() * range * 2 - range;
+        var widthDiff = random.NextDouble() * range * 2 - range;
+        var heightDiff = random.NextDouble() * range * 2 - range;
+        var angleRadDiff = random.NextDouble() * range * 2 - range;
+        return new Rectangle(
+            new Point(rectangle.Center.X + xDiff, rectangle.Center.Y + yDiff),
+            rectangle.Width + widthDiff,
+            rectangle.Height + heightDiff,
+            rectangle.AngleRad + angleRadDiff
+        );
+    }
+
+    static Rectangle UniformCrossover(Rectangle parent1, Rectangle parent2) {
+        var xCoin = random.NextDouble();
+        var yCoin = random.NextDouble();
+        var widthCoin = random.NextDouble();
+        var heightCoin = random.NextDouble();
+        var angleCoin = random.NextDouble();
+
+        var x = xCoin > 0.5 ? parent1.Center.X : parent2.Center.X;
+        var y = yCoin > 0.5 ? parent1.Center.Y : parent2.Center.Y;
+        var width = widthCoin > 0.5 ? parent1.Width : parent2.Width;
+        var height = heightCoin > 0.5 ? parent1.Height : parent2.Height;
+        var angle = angleCoin > 0.5 ? parent1.AngleRad : parent2.AngleRad;
+
+        return new Rectangle(new Point(x, y), width, height, angle);
+    }
+
+
+    static Rectangle HeuristicCrossoverSingleWeight(Rectangle parent1, Rectangle parent2) {
+        var weight = random.NextDouble();
+
+        return new Rectangle(
+            parent1.Center * weight + parent2.Center * (1 - weight),
+            parent1.Width * weight + parent2.Width * (1 - weight),
+            parent1.Height * weight + parent2.Height * (1 - weight),
+            parent1.AngleRad * weight + parent2.AngleRad * (1 - weight)
+        );
     }
 
     static Rectangle HeuristicCrossover(Rectangle parent1, Rectangle parent2) {
         // From http://www.tomaszgwiazda.com/heuristicX.htm
-        //var weight = random.NextDouble();
         var centerWeight = random.NextDouble();
         var widthWeight = random.NextDouble();
         var heightWeight = random.NextDouble();
@@ -382,26 +486,16 @@ class MaxEmptyRectangle {
 
         paint.Color = SKColors.Green;
         foreach (var point in outside) {
-            canvas.DrawPoint((float)(point.X * dim+border), (float)(1 - point.Y) * dim+border, paint);
+            canvas.DrawPoint((float)(point.X * dim + border), (float)(1 - point.Y) * dim + border, paint);
         }
 
         paint.Color = SKColors.Red;
         foreach (var point in inside) {
-            canvas.DrawPoint((float)(point.X * dim+border), (float)(1 - point.Y) * dim+border, paint);
+            canvas.DrawPoint((float)(point.X * dim + border), (float)(1 - point.Y) * dim + border, paint);
         }
 
         var fs = new SKFileWStream(path);
         bitmap.Encode(fs, SKEncodedImageFormat.Png, 100);
-    }
-}
-
-class LineSegment {
-    public Point Start { get; }
-    public Point End { get; }
-
-    public LineSegment(Point start, Point end) {
-        Start = start;
-        End = end;
     }
 }
 
@@ -454,10 +548,6 @@ class Point {
 
     public static double Dot(Point a, Point b) {
         return a.X * b.X + a.Y * b.Y;
-    }
-
-    public static double Distance(Point a, Point b) {
-        return Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
     }
 }
 
@@ -541,8 +631,8 @@ class Rectangle {
         var ab = b - a;
         var ad = d - a;
 
-        return 0 <= Point.Dot(am, ab) && Point.Dot(am, ab) <= Point.Dot(ab, ab) &&
-               0 <= Point.Dot(am, ad) && Point.Dot(am, ad) <= Point.Dot(ad, ad);
+        return 0 < Point.Dot(am, ab) && Point.Dot(am, ab) < Point.Dot(ab, ab) &&
+               0 < Point.Dot(am, ad) && Point.Dot(am, ad) < Point.Dot(ad, ad);
     }
 
     private double AreaOfTriangle(Point a, Point b, Point c) {
