@@ -1,5 +1,8 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Order;
+using BenchmarkDotNet.Running;
 using SkiaSharp;
 
 public static class Globals {
@@ -28,10 +31,10 @@ namespace MaxEmptyRectangle {
         public static void Main() {
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             using var outp = new StreamWriter("points.out");
-            var clouds = ParseInput(input);
+            var (seconds, clouds) = ParseInput(input);
             // benchmarking
-
-            // todo GridSearch(testClouds);
+            // TODO don't forget to comment this out
+            GridSearch(clouds);
 
             // chosen solver
             MREGeneticAlgorithm algo = new MREGeneticAlgorithm(100, 20);
@@ -43,15 +46,20 @@ namespace MaxEmptyRectangle {
             algo.Fitness(Fitness);
 
             // process tests
+#if DEBUG
             for (var i = 0; i < clouds.Length; i++) {
                 var cloud = clouds[i];
-#if DEBUG
                 Directory.CreateDirectory($"./{i}");
                 BobRoss.DrawCloud(cloud, $"./{i}/cloud.png");
 #endif
-                var best = algo.Solve(i, cloud, 100);
+            }
+
+            var bestRectangles = algo.Solve(clouds, seconds);
+            for (var i = 0; i < clouds.Length; i++) {
+                var best = bestRectangles[i];
                 outp.WriteLine(best.Output());
 #if DEBUG
+                var cloud = clouds[i];
                 Console.WriteLine($"Best area for cloud {i}: {best.Area}");
                 BobRoss.DrawCloudWithPopulation(cloud, new[] { best }, $"./{i}/best.png");
 #endif
@@ -259,7 +267,11 @@ namespace MaxEmptyRectangle {
                    point.Y >= lowerBound && point.Y <= upperBound;
         }
 
-        static Cloud[] ParseInput(IEnumerator<string> inp) {
+        private static void GridSearch(Cloud[] clouds) {
+            throw new NotImplementedException();
+        }
+
+        static (double, Cloud[]) ParseInput(IEnumerator<string> inp) {
             var seconds = double.Parse(Next(inp));
             var numClouds = int.Parse(Next(inp));
             var clouds = new Cloud[numClouds];
@@ -274,7 +286,7 @@ namespace MaxEmptyRectangle {
                 clouds[i] = new Cloud(points);
             }
 
-            return clouds;
+            return (seconds, clouds);
         }
 
         static readonly IEnumerator<string> input =
@@ -284,10 +296,6 @@ namespace MaxEmptyRectangle {
         static string Next(IEnumerator<string> inp) {
             if (!inp.MoveNext()) throw new Exception();
             return inp.Current;
-        }
-
-        class Benchmarker {
-            
         }
     }
 
@@ -347,90 +355,102 @@ namespace MaxEmptyRectangle {
             return this;
         }
 
-        public Rectangle Solve(int id, Cloud cloud, double seconds) {
+        public Rectangle[] Solve(Cloud[] clouds, double seconds) {
 #if DEBUG
             SanityChecks();
 #endif
 
-            var population = GenerateRandomPopulation(PopulationSize);
-            // todo add bypass of a rectangle with area 0.
-            var lastBestFitness = 0.0;
-            var gensOfNoImprovement = 0;
-            for (var i = 0; i < MaxEpochs; i++) {
-                //calculate fitnesses
-                foreach (var individual in population) {
-                    individual.Fitness = FitnessMethod(cloud, individual);
-                }
-#if DEBUG
-                BobRoss.DrawCloudWithPopulation(cloud, population, $"./{id}/gen{i}.png");
-#endif
+            var bestRectangles = new Rectangle[clouds.Length];
+            // todo add the time distribution
 
-                // check for convergence
-                var bestFitness = population.Max(individual => individual.Fitness);
-#if DEBUG
-                Console.WriteLine($"Generation {i}: best fitness = {bestFitness}");
-#endif
-                if (Math.Abs(bestFitness - lastBestFitness) < epsilon) {
-                    gensOfNoImprovement++;
-                    if (gensOfNoImprovement >= ConvergenceThreshold) {
-                        var theBest = population.OrderByDescending(individual => individual.Fitness).First();
-#if DEBUG
-                        Console.WriteLine($"Converged after {i} generations");
-#endif
-                        break;
+            for (var id = 0; id < clouds.Length; id++) {
+                var cloud = clouds[id];
+
+                var population = GenerateRandomPopulation(PopulationSize);
+
+                var bypass = new Rectangle(new Point(0.5, 0.5), 0, 0);
+                population[0] = bypass;
+
+                var lastBestFitness = 0.0;
+                var gensOfNoImprovement = 0;
+                for (var i = 0; i < MaxEpochs; i++) {
+                    //calculate fitnesses
+                    foreach (var individual in population) {
+                        individual.Fitness = FitnessMethod(cloud, individual);
                     }
+#if DEBUG
+                    BobRoss.DrawCloudWithPopulation(cloud, population, $"./{id}/gen{i}.png");
+#endif
+
+                    var bestFitness = population.Max(individual => individual.Fitness);
+#if DEBUG
+                    Console.WriteLine($"Generation {i}: best fitness = {bestFitness}");
+#endif
+                    // check for convergence
+                    if (Math.Abs(bestFitness - lastBestFitness) < epsilon) {
+                        gensOfNoImprovement++;
+                        if (gensOfNoImprovement >= ConvergenceThreshold) {
+                            var theBest = population.OrderByDescending(individual => individual.Fitness).First();
+#if DEBUG
+                            Console.WriteLine($"Converged after {i} generations");
+#endif
+                            break;
+                        }
+                    }
+                    else {
+                        gensOfNoImprovement = 0;
+                    }
+
+                    lastBestFitness = bestFitness;
+
+                    var newPopulation = new Rectangle[PopulationSize];
+
+                    var numElites = (int)(PopulationSize * ElitismRate);
+                    var elites = ElitismMethod(population, numElites);
+
+                    var numReproductions = (int)(PopulationSize * ReproductionRate);
+                    var reproductionPool = new Rectangle[numReproductions];
+                    for (var j = 0; j < numReproductions; j++) {
+                        var parent1 = SelectionMethod(population);
+                        var parent2 = SelectionMethod(population);
+                        var child = ReproductionMethod(parent1, parent2);
+                        reproductionPool[j] = child;
+                    }
+
+                    var numMutations = (int)(PopulationSize * MutationRate);
+                    var mutationPool = new Rectangle[numMutations];
+                    for (var j = 0; j < numMutations; j++) {
+                        var parent = SelectionMethod(population);
+                        var child = MutationMethod(parent);
+                        mutationPool[j] = child;
+                    }
+
+                    var numReproduceAndMutate = (int)(PopulationSize * ReproductionAndMutationRate);
+                    var reproduceAndMutatePool = new Rectangle[numReproduceAndMutate];
+                    for (var j = 0; j < numReproduceAndMutate; j++) {
+                        var parent1 = SelectionMethod(population);
+                        var parent2 = SelectionMethod(population);
+                        var child = ReproductionMethod(parent1, parent2);
+                        child = MutationMethod(child);
+                        reproduceAndMutatePool[j] = child;
+                    }
+
+                    var numNewIndividuals =
+                        PopulationSize - numReproductions - numMutations - numReproduceAndMutate - numElites;
+                    var newIndividuals = GenerateRandomPopulation(numNewIndividuals);
+
+                    newPopulation = elites.Concat(reproductionPool).Concat(mutationPool).Concat(reproduceAndMutatePool)
+                        .Concat(newIndividuals).ToArray();
+
+                    Debug.Assert(newPopulation.Length == PopulationSize);
+
+                    population = newPopulation;
                 }
-                else {
-                    gensOfNoImprovement = 0;
-                }
 
-                lastBestFitness = bestFitness;
-
-                var newPopulation = new Rectangle[PopulationSize];
-
-                var numElites = (int)(PopulationSize * ElitismRate);
-                var elites = ElitismMethod(population, numElites);
-
-                var numReproductions = (int)(PopulationSize * ReproductionRate);
-                var reproductionPool = new Rectangle[numReproductions];
-                for (var j = 0; j < numReproductions; j++) {
-                    var parent1 = SelectionMethod(population);
-                    var parent2 = SelectionMethod(population);
-                    var child = ReproductionMethod(parent1, parent2);
-                    reproductionPool[j] = child;
-                }
-
-                var numMutations = (int)(PopulationSize * MutationRate);
-                var mutationPool = new Rectangle[numMutations];
-                for (var j = 0; j < numMutations; j++) {
-                    var parent = SelectionMethod(population);
-                    var child = MutationMethod(parent);
-                    mutationPool[j] = child;
-                }
-
-                var numReproduceAndMutate = (int)(PopulationSize * ReproductionAndMutationRate);
-                var reproduceAndMutatePool = new Rectangle[numReproduceAndMutate];
-                for (var j = 0; j < numReproduceAndMutate; j++) {
-                    var parent1 = SelectionMethod(population);
-                    var parent2 = SelectionMethod(population);
-                    var child = ReproductionMethod(parent1, parent2);
-                    child = MutationMethod(child);
-                    reproduceAndMutatePool[j] = child;
-                }
-
-                var numNewIndividuals =
-                    PopulationSize - numReproductions - numMutations - numReproduceAndMutate - numElites;
-                var newIndividuals = GenerateRandomPopulation(numNewIndividuals);
-
-                newPopulation = elites.Concat(reproductionPool).Concat(mutationPool).Concat(reproduceAndMutatePool)
-                    .Concat(newIndividuals).ToArray();
-
-                Debug.Assert(newPopulation.Length == PopulationSize);
-
-                population = newPopulation;
+                bestRectangles[id] = population.OrderByDescending(individual => individual.Fitness).First();
             }
 
-            return population.OrderByDescending(individual => individual.Fitness).First();
+            return bestRectangles;
         }
 
         private void SanityChecks() {
