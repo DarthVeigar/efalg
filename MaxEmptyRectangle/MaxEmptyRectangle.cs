@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
 using SkiaSharp;
 
 public static class Globals {
@@ -25,8 +26,12 @@ namespace MaxEmptyRectangle {
         static Random random = new Random();
 
         public static void Main() {
+            Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+            using var outp = new StreamWriter("points.out");
+            var clouds = ParseInput(input);
             // benchmarking
-            var testClouds = ParseInput(testInput);
+
+            // todo GridSearch(testClouds);
 
             // chosen solver
             MREGeneticAlgorithm algo = new MREGeneticAlgorithm(100, 20);
@@ -37,16 +42,15 @@ namespace MaxEmptyRectangle {
             algo.Elite(0.1);
             algo.Fitness(Fitness);
 
-            // process
-            var clouds = ParseInput(input);
+            // process tests
             for (var i = 0; i < clouds.Length; i++) {
                 var cloud = clouds[i];
 #if DEBUG
-                // create directory for each cloud
                 Directory.CreateDirectory($"./{i}");
                 BobRoss.DrawCloud(cloud, $"./{i}/cloud.png");
 #endif
                 var best = algo.Solve(i, cloud, 100);
+                outp.WriteLine(best.Output());
 #if DEBUG
                 Console.WriteLine($"Best area for cloud {i}: {best.Area}");
                 BobRoss.DrawCloudWithPopulation(cloud, new[] { best }, $"./{i}/best.png");
@@ -274,16 +278,16 @@ namespace MaxEmptyRectangle {
         }
 
         static readonly IEnumerator<string> input =
-            File.ReadLines("mer.in").SelectMany(line => line.Split(' '))
-                .GetEnumerator();
-
-        static readonly IEnumerator<string> testInput =
-            File.ReadLines("mer_test.in").SelectMany(line => line.Split(' '))
+            File.ReadLines("points.in").SelectMany(line => line.Split(' '))
                 .GetEnumerator();
 
         static string Next(IEnumerator<string> inp) {
             if (!inp.MoveNext()) throw new Exception();
             return inp.Current;
+        }
+
+        class Benchmarker {
+            
         }
     }
 
@@ -626,6 +630,11 @@ namespace MaxEmptyRectangle {
                 + (c.X * b.Y - b.X * c.Y)
                 + (a.X * c.Y - c.X * a.Y)
             ) / 2;
+        }
+
+        public string Output() {
+            var (a, b, c, d) = CornerPoints;
+            return $"{a.X},{a.Y} {b.X},{b.Y} {c.X},{c.Y} {d.X},{d.Y}";
         }
 
         public override string ToString() {

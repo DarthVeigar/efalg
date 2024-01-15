@@ -12,10 +12,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <None Update="mer.in">
-        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-      </None>
-      <None Update="mer_test.in">
+      <None Update="points.in">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
     </ItemGroup>
