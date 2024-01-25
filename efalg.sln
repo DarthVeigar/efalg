@@ -44,6 +44,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MaxEmptyRectangle", "MaxEmp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Scales", "Scales\Scales.csproj", "{6810CA35-C45D-4FD0-9467-03ADE04F8A3D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rat", "Rat\Rat.csproj", "{5580D731-E13E-471F-92FE-3DB361AE459C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -138,5 +140,9 @@ Global
 		{6810CA35-C45D-4FD0-9467-03ADE04F8A3D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6810CA35-C45D-4FD0-9467-03ADE04F8A3D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6810CA35-C45D-4FD0-9467-03ADE04F8A3D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5580D731-E13E-471F-92FE-3DB361AE459C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5580D731-E13E-471F-92FE-3DB361AE459C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5580D731-E13E-471F-92FE-3DB361AE459C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5580D731-E13E-471F-92FE-3DB361AE459C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
